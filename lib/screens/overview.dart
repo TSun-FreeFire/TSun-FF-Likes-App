@@ -78,8 +78,6 @@ class _OverviewScreenState extends State<OverviewScreen>
     final tokens = (s['tokens'] as Map?)?.cast<String, dynamic>() ?? {};
     final accounts = (s['accounts'] as Map?)?.cast<String, dynamic>() ?? {};
     final jobs = (s['jobs'] as Map?)?.cast<String, dynamic>() ?? {};
-    final worker = (s['worker'] as Map?)?.cast<String, dynamic>() ?? {};
-    final sched = (s['scheduler'] as Map?)?.cast<String, dynamic>() ?? {};
     final daily = (_stats?['daily'] as List?) ?? [];
     final valid = asInt(tokens['valid']);
     final cached = asInt(tokens['cached']);
@@ -228,33 +226,8 @@ class _OverviewScreenState extends State<OverviewScreen>
             ])),
             const SizedBox(height: 14),
           ],
-          // ---------- System ----------
-          FadeIn(index: 5, child: Column(children: [
-            const SectionHeader('System'),
-            GlassCard(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              child: Column(children: [
-                _SysRow(Icons.verified_rounded, 'Version',
-                    '${asStr(s['version'], '—')} • limit ${fmtNum(asInt(s['daily_limit']))}/day'),
-                _SysRow(Icons.memory_rounded, 'Token worker',
-                    '${asBool(worker['started']) ? 'Running' : 'Stopped'} • '
-                    '${asBool(worker['initial_refresh_done']) ? 'refresh done' : 'refreshing…'}'
-                    '${asBool(worker['refresh_busy']) ? ' • busy' : ''}'),
-                _SysRow(Icons.schedule_rounded, 'Scheduler',
-                    '${asBool(sched['started']) ? 'Running' : 'Stopped'} • '
-                    '${((sched['running_jobs'] as List?) ?? []).length} job(s) running now'),
-                _SysRow(Icons.key_rounded, 'Tokens',
-                    'valid $valid • expiring ${asInt(tokens['expiring_soon'])} • '
-                    'expired ${asInt(tokens['expired'])} • cached $cached'),
-                _SysRow(Icons.timer_rounded, 'Uptime',
-                    '${fmtUptime(asDouble(s['uptime_s']))} • server ${fmtTs(s['server_time'])}',
-                    last: true),
-              ]),
-            ),
-          ])),
           if (last != null) ...[
-            const SizedBox(height: 12),
-            FadeIn(index: 6, child: GlassCard(
+            FadeIn(index: 5, child: GlassCard(
               child: Row(children: [
                 const IconBadge(Icons.history_rounded, size: 38),
                 const SizedBox(width: 12),
@@ -269,7 +242,7 @@ class _OverviewScreenState extends State<OverviewScreen>
             )),
           ],
           const SizedBox(height: 12),
-          FadeIn(index: 7, child: Align(
+          FadeIn(index: 6, child: Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
               onPressed: _clearCache,
@@ -355,25 +328,4 @@ class _TimelineRow extends StatelessWidget {
   }
 }
 
-class _SysRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool last;
-  const _SysRow(this.icon, this.label, this.value, {this.last = false});
-  @override
-  Widget build(BuildContext context) => Column(children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(children: [
-            IconBadge(icon, size: 34),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: context.tt.titleSmall),
-              Text(value, style: context.tt.bodySmall),
-            ])),
-          ]),
-        ),
-        if (!last) const Divider(),
-      ]);
-}
+

@@ -4,11 +4,46 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../theme.dart';
 
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends StatefulWidget {
   final VoidCallback onLogout;
   const MoreScreen({super.key, required this.onLogout});
   @override
-  Widget build(BuildContext context) => ListView(
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen>
+    with AutomaticKeepAliveClientMixin<MoreScreen> {
+  @override
+  bool get wantKeepAlive => true;
+  Map<String, dynamic>? _status;
+
+  @override
+  void initState() { super.initState(); _loadStatus(); }
+
+  /// Loads the same /api/status payload the Overview System section used.
+  /// On failure the System section simply stays hidden.
+  Future<void> _loadStatus() async {
+    try {
+      final s = await ApiClient.instance.getJson('/api/status');
+      if (mounted) setState(() => _status = (s as Map).cast<String, dynamic>());
+    } on ApiException {
+      // System section stays hidden; the rest of More works offline.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context); // AutomaticKeepAliveClientMixin
+    final s = _status;
+    final tokens = (s?['tokens'] as Map?)?.cast<String, dynamic>() ?? {};
+    final worker = (s?['worker'] as Map?)?.cast<String, dynamic>() ?? {};
+    final sched = (s?['scheduler'] as Map?)?.cast<String, dynamic>() ?? {};
+    final valid = asInt(tokens['valid']);
+    final cached = asInt(tokens['cached']);
+    return RefreshIndicator(
+      onRefresh: _loadStatus,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance + 16),
         children: [
           FadeIn(index: 0, child: GlassCard(
@@ -56,11 +91,63 @@ class MoreScreen extends StatelessWidget {
               title: 'Settings',
               subtitle: 'Server, danger zone',
               onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => SettingsScreen(onLogout: onLogout))),
+                  builder: (_) => SettingsScreen(onLogout: widget.onLogout))),
             ),
           ])),
+          // ---------- System (moved from Overview) ----------
+          if (s != null) ...[
+            const SizedBox(height: 18),
+            FadeIn(index: 2, child: Column(children: [
+              const SectionHeader('System'),
+              GlassCard(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                child: Column(children: [
+                  _SysRow(Icons.verified_rounded, 'Version',
+                      '${asStr(s['version'], '—')} • limit ${fmtNum(asInt(s['daily_limit']))}/day'),
+                  _SysRow(Icons.memory_rounded, 'Token worker',
+                      '${asBool(worker['started']) ? 'Running' : 'Stopped'} • '
+                      '${asBool(worker['initial_refresh_done']) ? 'refresh done' : 'refreshing…'}'
+                      '${asBool(worker['refresh_busy']) ? ' • busy' : ''}'),
+                  _SysRow(Icons.schedule_rounded, 'Scheduler',
+                      '${asBool(sched['started']) ? 'Running' : 'Stopped'} • '
+                      '${((sched['running_jobs'] as List?) ?? []).length} job(s) running now'),
+                  _SysRow(Icons.key_rounded, 'Tokens',
+                      'valid $valid • expiring ${asInt(tokens['expiring_soon'])} • '
+                      'expired ${asInt(tokens['expired'])} • cached $cached'),
+                  _SysRow(Icons.timer_rounded, 'Uptime',
+                      '${fmtUptime(asDouble(s['uptime_s']))} • server ${fmtTs(s['server_time'])}',
+                      last: true),
+                ]),
+              ),
+            ])),
+          ],
         ],
-      );
+      ),
+    );
+  }
+}
+
+class _SysRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool last;
+  const _SysRow(this.icon, this.label, this.value, {this.last = false});
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(children: [
+            IconBadge(icon, size: 34),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: context.tt.titleSmall),
+              Text(value, style: context.tt.bodySmall),
+            ])),
+          ]),
+        ),
+        if (!last) const Divider(),
+      ]);
 }
 
 class _MenuCard extends StatelessWidget {

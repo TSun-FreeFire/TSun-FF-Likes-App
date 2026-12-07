@@ -313,6 +313,67 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
     }
   }
 
+  static const _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  /// Unix timestamp → "11 Nov, 5:01 AM" (year added when not the current
+  /// year). Values > 1e12 are milliseconds, anything smaller is seconds.
+  String _fmtTs(int v) {
+    if (v <= 0) return '—';
+    final ms = v > 1000000000000 ? v : v * 1000;
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms).toLocal();
+    var hour = dt.hour % 12;
+    if (hour == 0) hour = 12;
+    final ampm = dt.hour < 12 ? 'AM' : 'PM';
+    final min = dt.minute.toString().padLeft(2, '0');
+    final year = dt.year == DateTime.now().year ? '' : ' ${dt.year}';
+    return '${dt.day} ${_monthNames[dt.month - 1]}$year, $hour:$min $ampm';
+  }
+
+  String _prettifyKey(String key) {
+    final words = key.replaceAll('_', ' ').trim();
+    if (words.isEmpty) return key;
+    return words[0].toUpperCase() + words.substring(1);
+  }
+
+  /// Human label for a raw stats-map key ("first_ts" → "First run").
+  String _statLabel(String key) {
+    const known = {
+      'first_ts': 'First run',
+      'last_ts': 'Last run',
+      'period15': 'Last 15 days',
+      'month': 'This month',
+      'week': 'This week',
+      'today': 'Today',
+      'all_time': 'All time',
+      'totals': 'Total',
+      'runs': 'Runs',
+    };
+    if (key.endsWith(' runs')) {
+      final base = key.substring(0, key.length - ' runs'.length);
+      return '${known[base] ?? _prettifyKey(base)} runs';
+    }
+    return known[key] ?? _prettifyKey(key);
+  }
+
+  Widget _statTile(String key, int value) {
+    final isDate = key.endsWith('_ts');
+    return GlassCard(
+      padding: const EdgeInsets.all(15),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (isDate)
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+            child: Text(_fmtTs(value), style: context.tt.titleLarge,
+                maxLines: 1))
+        else
+          CountUp(value, style: context.tt.headlineMedium),
+        Text(_statLabel(key), style: context.tt.bodySmall,
+            maxLines: 1, overflow: TextOverflow.ellipsis),
+      ]),
+    );
+  }
+
   Future<void> _share() async {
     try {
       final d = await ApiClient.instance.postJson('/api/share',
@@ -382,14 +443,7 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.55,
           children: [
-            for (final e in stats.entries.take(6))
-              GlassCard(padding: const EdgeInsets.all(15),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center, children: [
-                  CountUp(e.value, style: context.tt.headlineMedium),
-                  Text(e.key.replaceAll('_', ' '), style: context.tt.bodySmall,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                ])),
+            for (final e in stats.entries.take(6)) _statTile(e.key, e.value),
           ],
         ),
       if (daily.isNotEmpty) ...[

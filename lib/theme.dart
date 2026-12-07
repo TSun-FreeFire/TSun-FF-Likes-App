@@ -830,6 +830,9 @@ class LikesBarChart extends StatelessWidget {
       final v = (i['likes'] as num?)?.toDouble() ?? 0;
       if (v > maxV) maxV = v;
     }
+    // Show at most ~7 x-axis labels so long series never collide;
+    // all bars (and tooltips) are kept, only labels are skipped.
+    final labelStep = items.length <= 7 ? 1 : (items.length / 7).ceil();
     final t = context.tokens;
     final barColor = context.scheme.primary;
     return SizedBox(
@@ -854,6 +857,7 @@ class LikesBarChart extends StatelessWidget {
               getTitlesWidget: (v, meta) {
                 final i = v.toInt();
                 if (i < 0 || i >= items.length) return const SizedBox.shrink();
+                if (i % labelStep != 0) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Text((items[i]['label'] ?? '').toString(),
