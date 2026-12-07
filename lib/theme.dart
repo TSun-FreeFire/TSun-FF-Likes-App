@@ -265,6 +265,31 @@ class GlassCard extends StatelessWidget {
   }
 }
 
+/// A frame styled exactly like the floating bottom dock's shell
+/// (see [FloatingDock]): white surface, [kRadiusLg] corners, ink border,
+/// the single hard offset shadow. Wraps content that should sit inside
+/// a dock-like box (e.g. a horizontally scrolling filter row).
+class DockBox extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  const DockBox({super.key, required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 8)});
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(kRadiusLg),
+        border: Border.all(color: t.borderColor, width: t.borderWidth),
+        boxShadow: t.cardShadow,
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Press feedback: subtle scale + haptic.
 class PressScale extends StatefulWidget {
   final Widget child;

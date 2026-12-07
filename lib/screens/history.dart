@@ -132,26 +132,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ]),
           const SizedBox(height: 12),
-          _filterRow([
-            PillChoice(label: 'All servers', selected: _server.isEmpty,
-                onTap: () => setState(() { _server = ''; _offset = 0; _load(); })),
-            for (final s in kServers)
-              PillChoice(label: s, selected: _server == s,
-                  onTap: () => setState(() { _server = s; _offset = 0; _load(); })),
-          ]),
+          SizedBox(
+            width: double.infinity,
+            child: DockBox(child: _filterRow([
+              PillChoice(label: 'All servers', selected: _server.isEmpty,
+                  onTap: () => setState(() { _server = ''; _offset = 0; _load(); })),
+              for (final s in kServers)
+                PillChoice(label: s, selected: _server == s,
+                    onTap: () => setState(() { _server = s; _offset = 0; _load(); })),
+            ])),
+          ),
           const SizedBox(height: 8),
-          _filterRow([
-            for (final src in ['', 'manual', 'job'])
-              PillChoice(
-                  label: src.isEmpty ? 'Any source' : src,
-                  icon: src == 'job' ? Icons.schedule_rounded : src == 'manual' ? Icons.touch_app_rounded : Icons.all_inclusive_rounded,
-                  selected: _source == src,
-                  onTap: () => setState(() { _source = src; _offset = 0; _load(); })),
-            for (final d in [0, 1, 7, 30])
-              PillChoice(label: d == 0 ? 'All time' : 'Last ${d}d',
-                  selected: _days == d,
-                  onTap: () => setState(() { _days = d; _offset = 0; _load(); })),
-          ]),
+          SizedBox(
+            width: double.infinity,
+            child: DockBox(child: _filterRow([
+              for (final src in ['', 'manual', 'job'])
+                PillChoice(
+                    label: src.isEmpty ? 'Any source' : src,
+                    icon: src == 'job' ? Icons.schedule_rounded : src == 'manual' ? Icons.touch_app_rounded : Icons.all_inclusive_rounded,
+                    selected: _source == src,
+                    onTap: () => setState(() { _source = src; _offset = 0; _load(); })),
+              for (final d in [0, 1, 7, 30])
+                PillChoice(label: d == 0 ? 'All time' : 'Last ${d}d',
+                    selected: _days == d,
+                    onTap: () => setState(() { _days = d; _offset = 0; _load(); })),
+            ])),
+          ),
           const SizedBox(height: 10),
           Row(children: [
             Text('$_total entries', style: context.tt.titleSmall),
