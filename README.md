@@ -76,9 +76,24 @@ flutter analyze
 flutter test
 
 # Release keystore: create key.properties in android/ (gitignored) pointing
-# to your own keystore, or build unsigned/debug for development:
+# to your own keystore, or build unsigned/debug for development.
+#
+# Split APKs (small, one per phone type) — outputs land in
+# build/app/outputs/flutter-apk/ as app-arm64-v8a-release.apk,
+# app-armeabi-v7a-release.apk and app-x86_64-release.apk:
+flutter build apk --release --obfuscate --split-debug-info=build/debug-info --split-per-abi
+
+# Universal APK (works everywhere, ~49 MB) — same folder,
+# app-release.apk:
 flutter build apk --release --obfuscate --split-debug-info=build/debug-info
 ```
+
+**Every GitHub Release must ship the split APKs** (renamed
+`TSun-Controller-vX.Y.Z-arm64.apk`, `-armv7.apk`, `-x86_64.apk`) plus the
+universal APK (`TSun-Controller-vX.Y.Z.apk`). The in-app updater picks
+the split matching the phone's ABI; a split-installed phone must never
+be offered only the universal APK, whose versionCode is lower than a
+split's (Android would reject it as a downgrade).
 
 The release APK is signed with the project release keystore, which is
 **never committed** to this repository.

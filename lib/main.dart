@@ -49,17 +49,20 @@ class _TsunAppState extends State<TsunApp> {
     _checkUpdateOnce();
   }
 
-  /// One quiet GitHub release check per app launch. Failures are
-  /// swallowed inside [checkForUpdate] — never blocks or breaks boot.
+  /// One quiet GitHub release check per app launch. Only an
+  /// "available" outcome shows anything — up-to-date and failed
+  /// checks stay silent at startup and never block boot.
   Future<void> _checkUpdateOnce() async {
     if (_updateChecked) return;
     _updateChecked = true;
-    final u = await checkForUpdate();
-    if (u == null || !mounted) return;
+    final outcome = await checkForUpdate();
+    if (outcome.status != UpdateStatus.available || !mounted) return;
     // Wait until the first real screen is on the navigator.
     await Future<void>.delayed(const Duration(milliseconds: 600));
     final ctx = _navKey.currentContext;
-    if (ctx != null && ctx.mounted) await showUpdateDialog(ctx, u);
+    if (ctx != null && ctx.mounted) {
+      await showUpdateDialog(ctx, outcome.update!);
+    }
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsun_controller/api.dart';
@@ -95,6 +96,89 @@ void main() {
     expect(isNewerVersion('v2.0.0', '1.9.9'), isTrue);
     expect(isNewerVersion('1.2.0-beta.1', '1.2.0'), isFalse);
     expect(compareVersions('1.2', '1.2.0'), 0);
+  });
+
+  test('update check: invalid tags never trigger an update', () {
+    expect(tryParseVersion('build99'), isNull);
+    expect(tryParseVersion('latest'), isNull);
+    expect(tryParseVersion(''), isNull);
+    expect(isNewerVersion('build99', '1.2.0'), isFalse);
+    expect(isNewerVersion('v1.2.0', 'not-a-version'), isFalse);
+    expect(parseLatestRelease(
+        {'tag_name': 'build99', 'assets': []}, '1.2.0'), isNull);
+  });
+
+  test('update check: four-part versions compare without crashing', () {
+    expect(isNewerVersion('v1.2.0.1', '1.2.0'), isTrue);
+    expect(isNewerVersion('v1.2.0', '1.2.0.1'), isFalse);
+    expect(compareVersions('1.2.0.1', '1.2.0'), greaterThan(0));
+    expect(compareVersions('1.2', '1.2.0.0'), 0);
+    // Pre-release ordering: beta < clean, beta.2 > beta.1.
+    expect(compareVersions('1.2.0-beta.2', '1.2.0-beta.1'), greaterThan(0));
+    expect(compareVersions('1.2.0-beta.1', '1.2.0'), lessThan(0));
+  });
+
+  test('update check: asset picked for the device ABI', () {
+    Map<String, dynamic> rel(List<Map<String, String>> assets) => {
+          'tag_name': 'v9.9.9',
+          'html_url': 'https://github.com/x/y/releases/tag/v9.9.9',
+          'body': '',
+          'assets': assets,
+        };
+    final assets = [
+      {'name': 'app-arm64.apk', 'browser_download_url': 'https://x/arm64.apk'},
+      {'name': 'app-x86_64.apk', 'browser_download_url': 'https://x/x64.apk'},
+      {'name': 'app-armv7.apk', 'browser_download_url': 'https://x/v7.apk'},
+      {'name': 'app-universal.apk', 'browser_download_url': 'https://x/uni.apk'},
+    ];
+    expect(
+        parseLatestRelease(rel(assets), '1.0.0',
+                supportedAbis: const ['x86_64', 'arm64-v8a'])!
+            .downloadUrl,
+        'https://x/x64.apk');
+    expect(
+        parseLatestRelease(rel(assets), '1.0.0',
+                supportedAbis: const ['armeabi-v7a'])!
+            .downloadUrl,
+        'https://x/v7.apk');
+    // Unknown ABI → universal.
+    expect(
+        parseLatestRelease(rel(assets), '1.0.0',
+                supportedAbis: const ['mips'])!
+            .downloadUrl,
+        'https://x/uni.apk');
+  });
+
+  test('update check: split install is never offered a universal downgrade',
+      () {
+    final payload = {
+      'tag_name': 'v9.9.9',
+      'html_url': 'https://github.com/x/y/releases/tag/v9.9.9',
+      'body': '',
+      'assets': [
+        {'name': 'app-universal.apk', 'browser_download_url': 'https://x/uni.apk'},
+      ],
+    };
+    // Universal install (code 8) → universal asset is fine.
+    expect(
+        parseLatestRelease(payload, '1.0.0', installedVersionCode: 8)!
+            .downloadUrl,
+        'https://x/uni.apk');
+    // Split install (code 2008) → release page instead of the
+    // lower-coded universal APK.
+    expect(
+        parseLatestRelease(payload, '1.0.0', installedVersionCode: 2008)!
+            .downloadUrl,
+        'https://github.com/x/y/releases/tag/v9.9.9');
+  });
+
+  test('app version constants stay in sync with pubspec', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final m = RegExp(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)', multiLine: true)
+        .firstMatch(pubspec);
+    expect(m, isNotNull);
+    expect(m!.group(1), kAppVersion);
+    expect(int.parse(m.group(2)!), kAppBuild);
   });
 
   test('update check: parses GitHub latest release, prefers arm64 apk', () {
