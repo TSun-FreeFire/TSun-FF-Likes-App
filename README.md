@@ -6,7 +6,7 @@ the full dashboard on their phone: send likes, manage scheduled jobs, browse
 history, analytics, accounts/token health and live logs.
 
 - Package: `me.tsunstudio.tsuncontroller`
-- Version: `1.0.0+1`
+- Version: `1.2.0+8`
 - Server (default): `https://likes.tsunstudio.cyou` — changeable in Settings
 
 ## Screenshots
@@ -35,9 +35,12 @@ history, analytics, accounts/token health and live logs.
 - **Accounts** — token health meter and per-group account/token counts,
   refresh / force-refresh.
 - **Logs** — live server logs with level filter, auto-refresh and copy.
-- **Settings** — server URL, **Pastel Glass ⇄ Mono (black & white) theme**
-  toggle (same two looks as the web dashboard), danger zone
+- **Settings** — server URL, danger zone
   (clear cache, reset quotas, wipe history — all confirmed), About, Logout.
+- **Updates** — the app checks this repo's GitHub Releases on launch and
+  shows an “Update available” dialog with the changelog when a newer
+  version exists. You can also check manually in More → App updates.
+  No account or token is needed — releases are public.
 
 ## Security model — why the backend source cannot be extracted from this app
 
@@ -73,22 +76,40 @@ flutter analyze
 flutter test
 
 # Release keystore: create key.properties in android/ (gitignored) pointing
-# to your own keystore, or build unsigned/debug for development:
+# to your own keystore, or build unsigned/debug for development.
+#
+# Split APKs (small, one per phone type) — outputs land in
+# build/app/outputs/flutter-apk/ as app-arm64-v8a-release.apk,
+# app-armeabi-v7a-release.apk and app-x86_64-release.apk:
+flutter build apk --release --obfuscate --split-debug-info=build/debug-info --split-per-abi
+
+# Universal APK (works everywhere, ~49 MB) — same folder,
+# app-release.apk:
 flutter build apk --release --obfuscate --split-debug-info=build/debug-info
 ```
+
+**Every GitHub Release must ship the split APKs** (renamed
+`TSun-Controller-vX.Y.Z-arm64.apk`, `-armv7.apk`, `-x86_64.apk`) plus the
+universal APK (`TSun-Controller-vX.Y.Z.apk`). The in-app updater picks
+the split matching the phone's ABI; a split-installed phone must never
+be offered only the universal APK, whose versionCode is lower than a
+split's (Android would reject it as a downgrade).
 
 The release APK is signed with the project release keystore, which is
 **never committed** to this repository.
 
 ## Install
 
-Download `TSun-Controller-v1.0.0.apk` from the GitHub Release, open it on
-Android (allow “install unknown apps” for your browser/files app when
-prompted) and sign in with the dashboard owner account. Android 8.0+
-(minSdk 26) is recommended; the app targets Android 35.
+Download the APK from the latest GitHub Release — the **arm64** APK is
+the small one (~18 MB) and fits most modern phones; the universal APK
+works everywhere. Open it on Android (allow “install unknown apps” for
+your browser/files app when prompted) and sign in with the dashboard
+owner account. The app requires Android 7.0+ (minSdk 24) and targets
+Android 16 (targetSdk 36).
 
 ## Server requirement
 
 You need a running TSun FF Likes Controller server (the private backend
-project) reachable over HTTPS. Set its URL on the login screen or in
-Settings if it differs from the default.
+project) reachable over HTTPS. If its URL differs from the default, set
+it in More → Settings — the login screen intentionally shows no server
+field.

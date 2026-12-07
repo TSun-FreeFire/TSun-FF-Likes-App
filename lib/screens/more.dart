@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
 import '../theme.dart';
+import '../updater.dart';
 
 class MoreScreen extends StatefulWidget {
   final VoidCallback onLogout;
@@ -61,7 +62,7 @@ class _MoreScreenState extends State<MoreScreen>
                 const Text('TSun Controller',
                     style: TextStyle(color: Colors.white, fontSize: 17,
                         fontWeight: FontWeight.w800)),
-                Text('v1.1.0 beta.2 • owner console',
+                Text('v$kAppVersion • owner console',
                     style: TextStyle(color: Colors.white.withOpacity(0.88),
                         fontSize: 12.5, fontWeight: FontWeight.w600)),
               ])),
@@ -92,6 +93,13 @@ class _MoreScreenState extends State<MoreScreen>
               subtitle: 'Server, danger zone',
               onTap: () => Navigator.push(context, MaterialPageRoute(
                   builder: (_) => SettingsScreen(onLogout: widget.onLogout))),
+            ),
+            const SizedBox(height: 10),
+            _MenuCard(
+              icon: Icons.system_update_rounded,
+              title: 'App updates',
+              subtitle: 'Check GitHub for a newer version',
+              onTap: () => checkForUpdateManually(context),
             ),
           ])),
           // ---------- System (moved from Overview) ----------
@@ -544,7 +552,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
             child: Column(children: [
               _row(Icons.phone_android_rounded, 'TSun Controller',
-                  'App v1.1.0 beta.2 (3)', null),
+                  'App v$kAppVersion ($kAppBuild)', null),
+              const Divider(),
+              _row(Icons.system_update_rounded, 'Check for updates',
+                  'Latest version on GitHub',
+                  () => checkForUpdateManually(context)),
               const Divider(),
               _row(Icons.dns_rounded, 'Server', ApiClient.instance.baseUrl, null),
               if (_status != null) ...[
