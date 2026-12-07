@@ -203,9 +203,11 @@ class _OverviewScreenState extends State<OverviewScreen>
                     style: context.tt.bodySmall),
               ]),
               const SizedBox(height: 14),
-              LikesBarChart(items: [
+              LikesBarChart(bars: [
                 for (final d in daily)
-                  {'label': asStr((d as Map)['day']).substring(5), 'likes': asInt(d['likes'])}
+                  ChartBar(
+                      date: parseChartDate((d as Map)['day']),
+                      likes: asInt(d['likes']))
               ]),
             ])),
           ])),

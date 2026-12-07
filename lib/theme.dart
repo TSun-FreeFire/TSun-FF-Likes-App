@@ -814,25 +814,176 @@ void toast(BuildContext context, String msg) {
 // Charts (fl_chart)
 // =====================================================================
 
-/// Bar chart for [{label, likes}] items.
+/// One bar of a [LikesBarChart]: a value plus the real calendar date
+/// the bar belongs to, so the axis can generate its own labels.
+class ChartBar {
+  /// The bar's date — a day, a week's start, or a month's start,
+  /// depending on the chart. Null when the caller couldn't parse one;
+  /// the axis then falls back to [label].
+  final DateTime? date;
+  final int likes;
+
+  /// Full human label for the tooltip (e.g. a week's date range).
+  /// When null, the tooltip falls back to the bar's formatted date.
+  final String? tooltip;
+
+  /// Raw fallback axis text, used only when [date] is null.
+  final String? label;
+  const ChartBar({this.date, required this.likes, this.tooltip, this.label});
+}
+
+/// How a [LikesBarChart] renders its x-axis labels.
+enum ChartLabelMode {
+  /// Day numbers only ("24", "26", "2"); the short month name replaces
+  /// the number on the 1st of a month and on the first visible label.
+  dayNumbers,
+
+  /// "Nov 2026" style labels — one per monthly bar, never skipped.
+  monthYear,
+}
+
+const List<String> kShortMonthNames = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+const List<String> _fullMonthNames = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+String shortMonthName(int month) => kShortMonthNames[month - 1];
+
+/// "24 Nov 2026"
+String fullDateLabel(DateTime d) =>
+    '${d.day} ${shortMonthName(d.month)} ${d.year}';
+
+/// "Nov 2026"
+String monthYearLabel(DateTime d) =>
+    '${shortMonthName(d.month)} ${d.year}';
+
+/// X-axis labels for day/week bars. At most [maxLabels] entries are
+/// non-null (the rest are hidden so labels never collide); all bars are
+/// kept regardless. A shown label is the short month name when it is
+/// the first shown label or its date is the 1st of a month — otherwise
+/// just the day number: Nov, 26, 28, 30, 2 … 30, Dec, 2, 3.
+/// Bars without a date fall back to their raw [ChartBar.label].
+List<String?> dayAxisLabels(List<ChartBar> bars, {int maxLabels = 7}) {
+  final n = bars.length;
+  final step = n <= maxLabels ? 1 : (n / maxLabels).ceil();
+  var firstShown = true;
+  return List<String?>.generate(n, (i) {
+    if (i % step != 0) return null;
+    final d = bars[i].date;
+    if (d == null) return bars[i].label;
+    final isFirst = firstShown;
+    firstShown = false;
+    if (isFirst || d.day == 1) return shortMonthName(d.month);
+    return '${d.day}';
+  });
+}
+
+/// Best-effort date parsing for chart data: ISO strings ("2026-11-02",
+/// "2026-11"), ISO week keys ("2026-W45" → that week's Monday), epoch
+/// numbers (seconds or milliseconds), and loose English labels
+/// ("Nov 2 – Nov 8, 2026" → Nov 2; "November 2026" → Nov 1).
+DateTime? parseChartDate(dynamic v) {
+  if (v == null) return null;
+  if (v is DateTime) return v;
+  if (v is num) {
+    if (v <= 0) return null;
+    final ms = v > 1000000000000 ? v.toInt() : (v * 1000).toInt();
+    return DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+  final s = v.toString().trim();
+  if (s.isEmpty) return null;
+  final iso = DateTime.tryParse(s);
+  if (iso != null) return iso;
+  // DateTime.tryParse rejects year-month-only keys ("2026-11").
+  final ym = RegExp(r'^(\d{4})-(\d{1,2})$').firstMatch(s);
+  if (ym != null) {
+    return DateTime(int.parse(ym.group(1)!), int.parse(ym.group(2)!));
+  }
+  final wk = RegExp(r'^(\d{4})-W(\d{1,2})$').firstMatch(s);
+  if (wk != null) {
+    final year = int.parse(wk.group(1)!);
+    final week = int.parse(wk.group(2)!);
+    // Monday of ISO week 1 is the Monday of the week containing Jan 4.
+    final jan4 = DateTime(year, 1, 4);
+    final week1Monday = jan4.subtract(Duration(days: jan4.weekday - 1));
+    return week1Monday.add(Duration(days: (week - 1) * 7));
+  }
+  return _parseLooseDate(s);
+}
+
+DateTime? _parseLooseDate(String s) {
+  final lower = s.toLowerCase();
+  var month = 0;
+  String? monthToken;
+  for (var m = 0; m < 12 && month == 0; m++) {
+    for (final name in [_fullMonthNames[m], kShortMonthNames[m]]) {
+      if (lower.contains(name.toLowerCase())) {
+        month = m + 1;
+        monthToken = name;
+        break;
+      }
+    }
+  }
+  if (month == 0 || monthToken == null) return null;
+  final yearMatch = RegExp(r'\b(?:19|20)\d{2}\b').firstMatch(s);
+  if (yearMatch == null) return null;
+  final year = int.parse(yearMatch.group(0)!);
+  // Drop the month name and year, then the first remaining 1–2 digit
+  // number is the day ("Nov 2 – Nov 8, 2026" → 2). Month-only labels
+  // ("November 2026") have none and land on the 1st.
+  var rest = s.replaceFirst(
+      RegExp(RegExp.escape(monthToken), caseSensitive: false), ' ');
+  rest = rest.replaceFirst(yearMatch.group(0)!, ' ');
+  var day = 1;
+  final dm = RegExp(r'\b(\d{1,2})\b').firstMatch(rest);
+  if (dm != null) {
+    final d = int.parse(dm.group(1)!);
+    if (d >= 1 && d <= 31) day = d;
+  }
+  return DateTime(year, month, day);
+}
+
+/// The start date of an analytics period map: explicit date fields
+/// first, then the period key, then its human label.
+DateTime? periodStartDate(Map<dynamic, dynamic> p) {
+  for (final k in ['start', 'from', 'date', 'day']) {
+    final d = parseChartDate(p[k]);
+    if (d != null) return d;
+  }
+  return parseChartDate(p['key']) ?? parseChartDate(p['label']);
+}
+
+/// Bar chart fed with real dates; the x-axis labels are generated from
+/// them (see [ChartLabelMode]) instead of pre-formatted strings.
 class LikesBarChart extends StatelessWidget {
-  final List<Map<String, dynamic>> items;
+  final List<ChartBar> bars;
   final double height;
-  const LikesBarChart({super.key, required this.items, this.height = 178});
+  final ChartLabelMode labelMode;
+  const LikesBarChart({super.key, required this.bars, this.height = 178,
+      this.labelMode = ChartLabelMode.dayNumbers});
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
+    if (bars.isEmpty) {
       return SizedBox(height: height,
           child: const Center(child: Text('No data yet')));
     }
     var maxV = 1.0;
-    for (final i in items) {
-      final v = (i['likes'] as num?)?.toDouble() ?? 0;
-      if (v > maxV) maxV = v;
+    for (final b in bars) {
+      if (b.likes > maxV) maxV = b.likes.toDouble();
     }
-    // Show at most ~7 x-axis labels so long series never collide;
-    // all bars (and tooltips) are kept, only labels are skipped.
-    final labelStep = items.length <= 7 ? 1 : (items.length / 7).ceil();
+    // Generate the axis labels from the bar dates: day mode applies
+    // the day-number/month-name rule with skipping; month mode labels
+    // every bar (there are only a few) with "Nov 2026".
+    final labels = labelMode == ChartLabelMode.monthYear
+        ? <String?>[
+            for (final b in bars)
+              b.date != null ? monthYearLabel(b.date!) : b.label,
+          ]
+        : dayAxisLabels(bars);
     final t = context.tokens;
     final barColor = context.scheme.primary;
     return SizedBox(
@@ -856,11 +1007,14 @@ class LikesBarChart extends StatelessWidget {
               showTitles: true, reservedSize: 26,
               getTitlesWidget: (v, meta) {
                 final i = v.toInt();
-                if (i < 0 || i >= items.length) return const SizedBox.shrink();
-                if (i % labelStep != 0) return const SizedBox.shrink();
+                if (i < 0 || i >= bars.length) return const SizedBox.shrink();
+                final label = labels[i];
+                if (label == null || label.isEmpty) {
+                  return const SizedBox.shrink();
+                }
                 return Padding(
                   padding: const EdgeInsets.only(top: 7),
-                  child: Text((items[i]['label'] ?? '').toString(),
+                  child: Text(label,
                       style: TextStyle(fontFamily: _font, fontSize: 10,
                           fontWeight: FontWeight.w600, color: t.faintText)),
                 );
@@ -871,18 +1025,44 @@ class LikesBarChart extends StatelessWidget {
             touchTooltipData: BarTouchTooltipData(
               getTooltipColor: (_) => kInk,
               tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              getTooltipItem: (g, gi, rod, ri) => BarTooltipItem(
-                fmtNum(rod.toY.round()),
-                const TextStyle(fontFamily: _font, color: Colors.white,
-                    fontWeight: FontWeight.w800, fontSize: 13)),
+              getTooltipItem: (g, gi, rod, ri) {
+                const numStyle = TextStyle(fontFamily: _font,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800, fontSize: 13);
+                if (gi < 0 || gi >= bars.length) {
+                  return BarTooltipItem(fmtNum(rod.toY.round()), numStyle);
+                }
+                final bar = bars[gi];
+                // Keep the full date (or the week's range) in the
+                // tooltip, above the big number.
+                final tip = bar.tooltip ??
+                    (bar.date == null
+                        ? null
+                        : labelMode == ChartLabelMode.monthYear
+                            ? monthYearLabel(bar.date!)
+                            : fullDateLabel(bar.date!));
+                if (tip == null || tip.isEmpty) {
+                  return BarTooltipItem(fmtNum(rod.toY.round()), numStyle);
+                }
+                return BarTooltipItem(
+                  tip,
+                  const TextStyle(fontFamily: _font, color: Colors.white70,
+                      fontWeight: FontWeight.w600, fontSize: 10.5),
+                  children: [
+                    TextSpan(
+                        text: '\n${fmtNum(rod.toY.round())}',
+                        style: numStyle),
+                  ],
+                );
+              },
             ),
           ),
           barGroups: [
-            for (var i = 0; i < items.length; i++)
+            for (var i = 0; i < bars.length; i++)
               BarChartGroupData(x: i, barRods: [
                 BarChartRodData(
-                  toY: ((items[i]['likes'] as num?) ?? 0).toDouble(),
-                  width: items.length > 10 ? 13 : 20,
+                  toY: bars[i].likes.toDouble(),
+                  width: bars.length > 10 ? 13 : 20,
                   borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(2)),
                   color: barColor,
@@ -900,12 +1080,20 @@ class LikesBarChart extends StatelessWidget {
   }
 }
 
-/// Compatibility alias — same signature as the v1.0.0 chart.
+/// Compatibility alias — same item maps as the v1.0.0 chart; the dates
+/// are parsed out of each item's day/date/label fields.
 class SimpleBarChart extends StatelessWidget {
   final List<Map<String, dynamic>> items;
   const SimpleBarChart({super.key, required this.items});
   @override
-  Widget build(BuildContext context) => LikesBarChart(items: items);
+  Widget build(BuildContext context) => LikesBarChart(bars: [
+        for (final i in items)
+          ChartBar(
+            date: parseChartDate(i['day'] ?? i['date'] ?? i['label']),
+            likes: asInt(i['likes']),
+            label: i['label']?.toString(),
+          ),
+      ]);
 }
 
 // =====================================================================

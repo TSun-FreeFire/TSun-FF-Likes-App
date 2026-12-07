@@ -69,9 +69,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
                 ]))),
             ]),
             const SizedBox(height: 14),
-            GlassCard(child: LikesBarChart(items: [
+            GlassCard(child: LikesBarChart(bars: [
               for (final day in daily)
-                {'label': asStr((day as Map)['day']).substring(5), 'likes': asInt(day['likes'])}
+                ChartBar(
+                    date: parseChartDate((day as Map)['day']),
+                    likes: asInt(day['likes']))
             ])),
             if ((m['by_uid'] as List?) != null) ...[
               const SizedBox(height: 16),
@@ -123,10 +125,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen>
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionHeader(title),
       GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        LikesBarChart(items: [
-          for (final p in periods)
-            {'label': asStr((p as Map)['label']), 'likes': asInt(p['likes'])}
-        ]),
+        LikesBarChart(
+          labelMode: kind == 'month'
+              ? ChartLabelMode.monthYear
+              : ChartLabelMode.dayNumbers,
+          bars: [
+            for (final p in periods)
+              ChartBar(
+                  date: periodStartDate(p as Map),
+                  likes: asInt(p['likes']),
+                  tooltip: asStr(p['label']),
+                  label: asStr(p['label']))
+          ],
+        ),
         const SizedBox(height: 14),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -451,12 +462,11 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
         GlassCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Daily likes', style: context.tt.titleMedium),
           const SizedBox(height: 12),
-          LikesBarChart(items: [
+          LikesBarChart(bars: [
             for (final day in daily)
-              {'label': asStr((day as Map)['day'] ?? day['label']).length >= 10
-                  ? asStr(day['day'] ?? day['label']).substring(5)
-                  : asStr(day['day'] ?? day['label']),
-               'likes': asInt(day['likes'])}
+              ChartBar(
+                  date: parseChartDate((day as Map)['day'] ?? day['label']),
+                  likes: asInt(day['likes']))
           ]),
         ])),
       ],
