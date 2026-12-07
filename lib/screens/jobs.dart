@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../api.dart';
 import '../theme.dart';
 
@@ -35,6 +36,7 @@ class JobsScreenState extends State<JobsScreen> {
   }
 
   Future<void> _run(int id) async {
+    HapticFeedback.mediumImpact();
     try {
       await ApiClient.instance.postJson('/api/jobs/$id/run');
       if (mounted) toast(context, 'Job started');
@@ -44,7 +46,8 @@ class JobsScreenState extends State<JobsScreen> {
 
   Future<void> _delete(Map job) async {
     if (!await confirmDialog(context, 'Delete job',
-        'Delete job for ${asStr(job['player'], asStr(job['uid']))}?')) return;
+        'Delete job for ${asStr(job['player'], asStr(job['uid']))}?',
+        danger: true)) return;
     try {
       await ApiClient.instance.deleteJson('/api/jobs/${job['id']}');
       load();
@@ -58,95 +61,247 @@ class JobsScreenState extends State<JobsScreen> {
       final logs = ((d as Map)['logs'] as List?) ?? [];
       if (!mounted) return;
       showModalBottomSheet(context: context, isScrollControlled: true,
-        builder: (_) => DraggableScrollableSheet(expand: false, initialChildSize: 0.75,
-          builder: (_, c) => ListView(controller: c, padding: const EdgeInsets.all(16), children: [
-            Text('Logs — ${asStr(job['player'])}',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            const SizedBox(height: 8),
-            if (logs.isEmpty) const Text('No logs yet'),
+        builder: (_) => DraggableScrollableSheet(expand: false, initialChildSize: 0.78,
+          builder: (_, c) => ListView(controller: c,
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 28), children: [
+            Row(children: [
+              AvatarX(uid: asStr(job['uid']), size: 42),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Job logs', style: context.tt.titleLarge),
+                Text(asStr(job['player'], asStr(job['uid'])),
+                    style: context.tt.bodySmall),
+              ])),
+            ]),
+            const SizedBox(height: 14),
+            if (logs.isEmpty)
+              const EmptyState(icon: Icons.article_rounded,
+                  title: 'No logs yet', message: 'Runs of this job will appear here.'),
             for (final l in logs)
-              ListTile(dense: true,
-                leading: Icon(asInt((l as Map)['ok']) == 1 ? Icons.check_circle : Icons.error,
-                    color: asInt(l['ok']) == 1 ? Colors.green : Colors.red),
-                title: Text('+${asInt(l['given'])} likes • ${asDouble(l['duration_s'])}s'),
-                subtitle: Text('${fmtTs(l['ts'])}\n${asStr(l['detail'])}'),
-                isThreeLine: true),
+              Padding(padding: const EdgeInsets.only(bottom: 9),
+                child: GlassCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(asInt((l as Map)['ok']) == 1
+                        ? Icons.check_circle_rounded : Icons.error_rounded,
+                        color: asInt(l['ok']) == 1
+                            ? const Color(0xFF1FAD6B) : const Color(0xFFE5484D),
+                        size: 19),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('+${asInt(l['given'])} likes • ${asDouble(l['duration_s'])}s',
+                          style: context.tt.titleSmall),
+                      Text('${fmtTs(l['ts'])}${asStr(l['detail']).isNotEmpty ? '\n${asStr(l['detail'])}' : ''}',
+                          style: context.tt.bodySmall),
+                    ])),
+                  ]),
+                )),
           ])));
     } on ApiException catch (e) { if (mounted) toast(context, e.message); }
   }
 
   void openCreate([Map<String, dynamic>? job]) {
-    Navigator.push(context, MaterialPageRoute(
-      builder: (_) => JobFormScreen(job: job),
-    )).then((_) => load());
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => JobFormSheet(job: job),
+    ).then((_) => load());
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const ShimmerList();
     if (_error != null) return ErrorView(message: _error!, onRetry: load);
-    return Scaffold(
-      body: RefreshIndicator(onRefresh: load,
+    return Stack(children: [
+      RefreshIndicator(onRefresh: load,
         child: _jobs.isEmpty
-            ? ListView(children: const [SizedBox(height: 120),
-                Center(child: Text('No jobs yet. Tap + to create one.'))])
+            ? ListView(children: [
+                const SizedBox(height: 90),
+                EmptyState(
+                  icon: Icons.schedule_rounded,
+                  title: 'No jobs yet',
+                  message: 'Automate daily likes with a scheduled job.',
+                  ctaLabel: 'Create job',
+                  onCta: () => openCreate(),
+                ),
+              ])
             : ListView.builder(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance + 76),
                 itemCount: _jobs.length,
-                itemBuilder: (_, i) {
-                  final j = (_jobs[i] as Map).cast<String, dynamic>();
-                  final schedule = asStr(j['kind']) == 'daily'
-                      ? 'Daily at ${asStr(j['daily_time'], '09:00')}'
-                      : 'Every ${asInt(j['interval_minutes'], 60)} min';
-                  return GlassCard(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ListTile(
-                      leading: CircleAvatar(
-                        backgroundImage: NetworkImage(
-                            asStr(j['avatar'], ApiClient.instance.avatarUrl(asStr(j['uid'])))),
-                        onBackgroundImageError: (_, __) {},
-                        child: const Icon(Icons.person)),
-                      title: Text(asStr(j['player'], asStr(j['name'], 'UID ${j['uid']}'))),
-                      subtitle: Text('${asStr(j['uid'])} • ${asStr(j['server'])} • $schedule'),
-                      trailing: Switch(value: asBool(j['enabled']),
-                          onChanged: (v) => _patch(asInt(j['id']), {'enabled': v})),
+                itemBuilder: (_, i) => FadeIn(
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _JobCard(
+                      job: (_jobs[i] as Map).cast<String, dynamic>(),
+                      onToggle: (v) =>
+                          _patch(asInt(_jobs[i]['id']), {'enabled': v}),
+                      onRun: () => _run(asInt(_jobs[i]['id'])),
+                      onLogs: () => _logs(_jobs[i] as Map),
+                      onEdit: () => openCreate(
+                          (_jobs[i] as Map).cast<String, dynamic>()),
+                      onDelete: () => _delete(_jobs[i] as Map),
                     ),
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'Runs: ${asInt(j['runs_done'])}${asInt(j['max_runs']) > 0 ? ' / ${asInt(j['max_runs'])}' : ''}'
-                        ' • Last: +${asInt(j['last_given'])} ${j['last_run'] != null ? '• ${fmtTs(j['last_run'])}' : ''}'
-                        '${asBool(j['running']) ? ' • RUNNING' : ''}'
-                        '${asInt(j['target_likes']) > 0 ? ' • Target ${fmtNum(asInt(j['target_likes']))}' : ''}'
-                        '${j['expires_at'] != null ? ' • Expires ${fmtTs(j['expires_at'])}' : ''}')),
-                    if (asStr(j['note']).isNotEmpty)
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          child: Text(asStr(j['note']))),
-                    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      TextButton.icon(onPressed: () => _run(asInt(j['id'])),
-                          icon: const Icon(Icons.play_arrow), label: const Text('Run now')),
-                      TextButton.icon(onPressed: () => _logs(j),
-                          icon: const Icon(Icons.article), label: const Text('Logs')),
-                      TextButton.icon(onPressed: () => openCreate(j),
-                          icon: const Icon(Icons.edit), label: const Text('Edit')),
-                      TextButton.icon(onPressed: () => _delete(j),
-                          icon: const Icon(Icons.delete), label: const Text('Delete')),
-                    ]),
-                  ]));
-                })),
-      floatingActionButton: FloatingActionButton(
-          onPressed: () => openCreate(), child: const Icon(Icons.add)),
+                  ),
+                ))),
+      Positioned(
+        right: 18, bottom: kDockClearance + 2,
+        child: PressScale(
+          onTap: () => openCreate(),
+          child: Container(
+            width: 58, height: 58,
+            decoration: BoxDecoration(
+              gradient: context.isMono ? null : context.tokens.accentGradient,
+              color: context.isMono ? context.scheme.primary : null,
+              borderRadius: BorderRadius.circular(context.isMono ? 8 : 19),
+              boxShadow: context.isMono
+                  ? context.tokens.cardShadow
+                  : const [BoxShadow(color: Color(0x40D6336C),
+                      blurRadius: 20, offset: Offset(0, 10))],
+            ),
+            child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _JobCard extends StatelessWidget {
+  final Map<String, dynamic> job;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onRun, onLogs, onEdit, onDelete;
+  const _JobCard({required this.job, required this.onToggle, required this.onRun,
+    required this.onLogs, required this.onEdit, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final j = job;
+    final daily = asStr(j['kind']) == 'daily';
+    final schedule = daily
+        ? 'Daily ${asStr(j['daily_time'], '09:00')}'
+        : 'Every ${asInt(j['interval_minutes'], 60)} min';
+    final target = asInt(j['target_likes']);
+    final cumulative = asInt(j['total_given'] ?? j['likes_given'] ?? j['given_total']);
+    final maxRuns = asInt(j['max_runs']);
+    final runsDone = asInt(j['runs_done']);
+    double? progress;
+    String? progressLabel;
+    if (target > 0 && cumulative > 0) {
+      progress = cumulative / target;
+      progressLabel = '${(progress * 100).round()}%';
+    } else if (maxRuns > 0) {
+      progress = runsDone / maxRuns;
+      progressLabel = '${(progress * 100).round()}%';
+    }
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          AvatarX(uid: asStr(j['uid']),
+              url: asStr(j['avatar']).isEmpty ? null : asStr(j['avatar']),
+              size: 50, heroTag: 'job-${j['id']}'),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(asStr(j['player'], asStr(j['name'], 'UID ${j['uid']}')),
+                style: context.tt.titleMedium,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('${asStr(j['uid'])} • ${asStr(j['server'])}',
+                style: context.tt.bodySmall),
+          ])),
+          if (progress != null)
+            ProgressRing(progress: progress, size: 46,
+                center: Text(progressLabel!,
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800))),
+          Switch(value: asBool(j['enabled']), onChanged: onToggle),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 7, runSpacing: 7, children: [
+          _Chip(icon: daily ? Icons.calendar_month_rounded : Icons.repeat_rounded,
+              label: schedule),
+          _Chip(icon: Icons.play_circle_rounded,
+              label: 'Runs $runsDone${maxRuns > 0 ? ' / $maxRuns' : ''}'),
+          if (target > 0)
+            _Chip(icon: Icons.flag_rounded, label: 'Target ${fmtNum(target)}'),
+          if (asBool(j['running']))
+            const _Chip(icon: Icons.bolt_rounded, label: 'RUNNING', hot: true),
+          if (j['last_run'] != null)
+            _Chip(icon: Icons.history_rounded,
+                label: 'Last +${asInt(j['last_given'])} • ${fmtTs(j['last_run'])}'),
+          if (j['expires_at'] != null)
+            _Chip(icon: Icons.event_busy_rounded,
+                label: 'Expires ${fmtTs(j['expires_at'])}'),
+        ]),
+        if (asStr(j['note']).isNotEmpty) ...[
+          const SizedBox(height: 9),
+          Text(asStr(j['note']), style: context.tt.bodySmall),
+        ],
+        const SizedBox(height: 6),
+        Row(children: [
+          FilledButton.tonalIcon(
+            onPressed: onRun,
+            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+            label: const Text('Run now'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(context.isMono ? 6 : 999)),
+            ),
+          ),
+          const Spacer(),
+          IconButton(tooltip: 'Logs',
+              onPressed: onLogs, icon: const Icon(Icons.article_rounded)),
+          IconButton(tooltip: 'Edit',
+              onPressed: onEdit, icon: const Icon(Icons.edit_rounded)),
+          IconButton(tooltip: 'Delete',
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_rounded,
+                  color: Color(0xFFE5484D))),
+        ]),
+      ]),
     );
   }
 }
 
-class JobFormScreen extends StatefulWidget {
-  final Map<String, dynamic>? job;
-  const JobFormScreen({super.key, this.job});
+class _Chip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool hot;
+  const _Chip({required this.icon, required this.label, this.hot = false});
   @override
-  State<JobFormScreen> createState() => _JobFormScreenState();
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: hot
+              ? const Color(0xFF1FAD6B).withOpacity(0.14)
+              : context.tokens.accentSoft.withOpacity(0.6),
+          borderRadius: BorderRadius.circular(context.isMono ? 4 : 999),
+          border: context.isMono
+              ? Border.all(color: context.scheme.primary, width: 1) : null,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 12.5,
+              color: hot ? const Color(0xFF178A54) : context.scheme.primary),
+          const SizedBox(width: 5),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+              color: hot ? const Color(0xFF178A54) : null)),
+        ]),
+      );
 }
 
-class _JobFormScreenState extends State<JobFormScreen> {
+// =====================================================================
+// Create / edit form — bottom sheet
+// =====================================================================
+
+class JobFormSheet extends StatefulWidget {
+  final Map<String, dynamic>? job;
+  const JobFormSheet({super.key, this.job});
+  @override
+  State<JobFormSheet> createState() => _JobFormSheetState();
+}
+
+class _JobFormSheetState extends State<JobFormSheet> {
   late final TextEditingController _uid;
   late final TextEditingController _name;
   late final TextEditingController _interval;
@@ -228,43 +383,95 @@ class _JobFormScreenState extends State<JobFormScreen> {
     }
   }
 
-  Widget _field(TextEditingController c, String label, {TextInputType? kb}) =>
-      Padding(padding: const EdgeInsets.only(bottom: 12),
+  Widget _field(TextEditingController c, String label,
+          {TextInputType? kb, IconData? icon}) =>
+      Padding(padding: const EdgeInsets.only(bottom: 13),
         child: TextField(controller: c, keyboardType: kb,
-            decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())));
+            decoration: InputDecoration(
+                labelText: label,
+                prefixIcon: icon == null ? null : Icon(icon))));
+
+  Widget _groupLabel(String s) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 9),
+        child: Text(s.toUpperCase(), style: context.tt.labelSmall));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.job == null ? 'New job' : 'Edit job')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      _field(_uid, 'UID (5–15 digits)', kb: TextInputType.number),
-      _field(_name, 'Name (optional)'),
-      const Text('Server'),
-      Wrap(spacing: 6, children: [
-        for (final s in kServers)
-          ChoiceChip(label: Text(s), selected: _server == s,
-              onSelected: (_) => setState(() => _server = s))]),
-      const SizedBox(height: 12),
-      const Text('Schedule kind'),
-      Wrap(spacing: 6, children: [
-        ChoiceChip(label: const Text('Interval'), selected: _kind == 'interval',
-            onSelected: (_) => setState(() => _kind = 'interval')),
-        ChoiceChip(label: const Text('Daily'), selected: _kind == 'daily',
-            onSelected: (_) => setState(() => _kind = 'daily')),
-      ]),
-      const SizedBox(height: 12),
-      if (_kind == 'interval') _field(_interval, 'Interval minutes (1–4320)', kb: TextInputType.number),
-      if (_kind == 'daily') _field(_daily, 'Daily time HH:MM (PKT)'),
-      _field(_maxRuns, 'Max runs (0 = unlimited)', kb: TextInputType.number),
-      _field(_target, 'Target likes (0 = unlimited)', kb: TextInputType.number),
-      _field(_expires, 'Expires date YYYY-MM-DD (optional)'),
-      _field(_note, 'Note (optional)'),
-      SwitchListTile(title: const Text('Enabled'), value: _enabled,
-          onChanged: (v) => setState(() => _enabled = v)),
-      if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
-      const SizedBox(height: 8),
-      FilledButton(onPressed: _busy ? null : _save,
-          child: Text(_busy ? 'Saving…' : 'Save job')),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.92),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          shrinkWrap: true,
+          children: [
+            Row(children: [
+              Text(widget.job == null ? 'New job' : 'Edit job',
+                  style: context.tt.headlineSmall),
+              const Spacer(),
+              IconButton(tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded)),
+            ]),
+            _groupLabel('Player'),
+            _field(_uid, 'UID (5–15 digits)', kb: TextInputType.number,
+                icon: Icons.badge_rounded),
+            _field(_name, 'Name (optional)', icon: Icons.person_rounded),
+            _groupLabel('Server'),
+            PillRow(labels: kServers, selected: _server,
+                onChanged: (v) => setState(() => _server = v)),
+            _groupLabel('Schedule'),
+            PillRow(labels: const ['Interval', 'Daily'],
+                values: const ['interval', 'daily'], selected: _kind,
+                onChanged: (v) => setState(() => _kind = v)),
+            const SizedBox(height: 13),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              child: _kind == 'interval'
+                  ? _field(_interval, 'Interval minutes (1–4320)',
+                      kb: TextInputType.number, icon: Icons.repeat_rounded)
+                  : _field(_daily, 'Daily time HH:MM (PKT)',
+                      icon: Icons.calendar_month_rounded),
+            ),
+            _groupLabel('Limits'),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: _field(_maxRuns, 'Max runs (0 = ∞)',
+                  kb: TextInputType.number)),
+              const SizedBox(width: 12),
+              Expanded(child: _field(_target, 'Target likes (0 = ∞)',
+                  kb: TextInputType.number)),
+            ]),
+            _field(_expires, 'Expires YYYY-MM-DD (optional)',
+                icon: Icons.event_rounded),
+            _field(_note, 'Note (optional)', icon: Icons.notes_rounded),
+            GlassCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Enabled', style: context.tt.titleSmall),
+                subtitle: Text('Job runs on its schedule',
+                    style: context.tt.bodySmall),
+                value: _enabled,
+                onChanged: (v) => setState(() => _enabled = v)),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Color(0xFFC62F35),
+                  fontWeight: FontWeight.w600, fontSize: 13)),
+            ],
+            const SizedBox(height: 16),
+            GradientButton(
+              label: widget.job == null ? 'Create job' : 'Save changes',
+              icon: Icons.check_rounded,
+              busy: _busy,
+              onPressed: _busy ? null : _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
