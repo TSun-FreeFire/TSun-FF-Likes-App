@@ -14,10 +14,8 @@ class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _user = TextEditingController();
   final _pass = TextEditingController();
-  final _url = TextEditingController(text: ApiClient.instance.baseUrl);
   bool _busy = false;
   bool _obscure = true;
-  bool _showServer = false;
   String? _error;
   late final AnimationController _rise =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 650))
@@ -34,7 +32,8 @@ class _LoginScreenState extends State<LoginScreen>
     HapticFeedback.mediumImpact();
     setState(() { _busy = true; _error = null; });
     try {
-      await ApiClient.instance.setBaseUrl(_url.text);
+      // No server field on this screen by design: the app talks to the
+      // saved server (changeable later in More → Settings).
       await ApiClient.instance.login(_user.text.trim(), _pass.text);
       widget.onLoggedIn();
     } on ApiException catch (e) {
@@ -122,33 +121,8 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
                         ),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          child: _showServer
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 14),
-                                  child: TextField(
-                                    controller: _url,
-                                    keyboardType: TextInputType.url,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Server URL',
-                                      prefixIcon: Icon(Icons.dns_rounded),
-                                    ),
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        Align(alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: () =>
-                                setState(() => _showServer = !_showServer),
-                            icon: Icon(_showServer
-                                ? Icons.expand_less_rounded
-                                : Icons.tune_rounded, size: 17),
-                            label: const Text('Server'),
-                          )),
                         if (_error != null) ...[
+                          const SizedBox(height: 14),
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(
@@ -171,6 +145,7 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 14),
                         ],
+                        if (_error == null) const SizedBox(height: 20),
                         PrimaryButton(
                           label: 'Log in',
                           icon: Icons.arrow_forward_rounded,

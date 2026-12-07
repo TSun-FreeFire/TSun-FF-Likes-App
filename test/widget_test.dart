@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsun_controller/api.dart';
+import 'package:tsun_controller/screens/login.dart';
 import 'package:tsun_controller/theme.dart';
+import 'package:tsun_controller/updater.dart';
 
 void main() {
   test('fmtNum formats thousands', () {
@@ -84,6 +86,49 @@ void main() {
         DateTime(2026, 11, 2));
     expect(periodStartDate({'key': '2026-12', 'label': 'December 2026'}),
         DateTime(2026, 12, 1));
+  });
+
+  test('update check: version comparison', () {
+    expect(isNewerVersion('v1.2.0', '1.1.0'), isTrue);
+    expect(isNewerVersion('v1.1.0', '1.1.0'), isFalse);
+    expect(isNewerVersion('v1.0.9', '1.1.0'), isFalse);
+    expect(isNewerVersion('v2.0.0', '1.9.9'), isTrue);
+    expect(isNewerVersion('1.2.0-beta.1', '1.2.0'), isFalse);
+    expect(compareVersions('1.2', '1.2.0'), 0);
+  });
+
+  test('update check: parses GitHub latest release, prefers arm64 apk', () {
+    final payload = {
+      'tag_name': 'v9.9.9',
+      'draft': false,
+      'prerelease': false,
+      'html_url': 'https://github.com/x/y/releases/tag/v9.9.9',
+      'body': 'notes',
+      'assets': [
+        {'name': 'app-universal.apk', 'browser_download_url': 'https://x/universal.apk'},
+        {'name': 'app-arm64.apk', 'browser_download_url': 'https://x/arm64.apk'},
+      ],
+    };
+    final u = parseLatestRelease(payload, '1.2.0');
+    expect(u, isNotNull);
+    expect(u!.version, '9.9.9');
+    expect(u.downloadUrl, 'https://x/arm64.apk');
+    // Same or older release → no update.
+    expect(parseLatestRelease(payload, '9.9.9'), isNull);
+    expect(parseLatestRelease({...payload, 'prerelease': true}, '1.0.0'), isNull);
+    expect(parseLatestRelease('junk', '1.0.0'), isNull);
+  });
+
+  testWidgets('login screen shows no server url field', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: appTheme(),
+      home: LoginScreen(onLoggedIn: () {}),
+    ));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Server URL'), findsNothing);
+    expect(find.text('Server'), findsNothing);
   });
 
   testWidgets('floating dock renders and selects', (tester) async {

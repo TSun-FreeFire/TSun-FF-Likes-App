@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
 import 'theme.dart';
+import 'updater.dart';
 import 'screens/login.dart';
 import 'screens/overview.dart';
 import 'screens/send.dart';
@@ -29,6 +30,8 @@ class TsunApp extends StatefulWidget {
 class _TsunAppState extends State<TsunApp> {
   bool _ready = false;
   bool _loggedIn = false;
+  bool _updateChecked = false;
+  final _navKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -43,12 +46,27 @@ class _TsunAppState extends State<TsunApp> {
     };
     final ok = await ApiClient.instance.checkSession();
     if (mounted) setState(() { _loggedIn = ok; _ready = true; });
+    _checkUpdateOnce();
+  }
+
+  /// One quiet GitHub release check per app launch. Failures are
+  /// swallowed inside [checkForUpdate] — never blocks or breaks boot.
+  Future<void> _checkUpdateOnce() async {
+    if (_updateChecked) return;
+    _updateChecked = true;
+    final u = await checkForUpdate();
+    if (u == null || !mounted) return;
+    // Wait until the first real screen is on the navigator.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    final ctx = _navKey.currentContext;
+    if (ctx != null && ctx.mounted) await showUpdateDialog(ctx, u);
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'TSun Controller',
+      navigatorKey: _navKey,
       debugShowCheckedModeBanner: false,
       theme: appTheme(),
       home: AnimatedSwitcher(
