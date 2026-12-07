@@ -143,24 +143,13 @@ class _HomeShellState extends State<HomeShell> {
           bottom: false,
           child: Column(children: [
             _Header(title: _titles[_index]),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.012), end: Offset.zero)
-                        .animate(anim),
-                    child: child),
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey(_index),
-                  child: IndexedStack(index: _index, children: pages),
-                ),
-              ),
-            ),
+            // All tab screens stay mounted in an IndexedStack: switching
+            // tabs only changes which one is visible, so each screen's
+            // State (and its already-fetched data) survives the switch.
+            // (This used to be an AnimatedSwitcher whose child was keyed
+            // by tab index — every switch disposed and recreated the whole
+            // stack, so each screen refetched from scratch on return.)
+            Expanded(child: IndexedStack(index: _index, children: pages)),
           ]),
         ),
       ),

@@ -9,7 +9,10 @@ class SendScreen extends StatefulWidget {
   State<SendScreen> createState() => _SendScreenState();
 }
 
-class _SendScreenState extends State<SendScreen> {
+class _SendScreenState extends State<SendScreen>
+    with AutomaticKeepAliveClientMixin<SendScreen> {
+  @override
+  bool get wantKeepAlive => true;
   final _uid = TextEditingController();
   String _server = 'PK';
   Map<String, dynamic>? _player;
@@ -74,6 +77,7 @@ class _SendScreenState extends State<SendScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // AutomaticKeepAliveClientMixin
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance + 16),
       children: [

@@ -9,7 +9,10 @@ class AnalyticsScreen extends StatefulWidget {
   State<AnalyticsScreen> createState() => _AnalyticsScreenState();
 }
 
-class _AnalyticsScreenState extends State<AnalyticsScreen> {
+class _AnalyticsScreenState extends State<AnalyticsScreen>
+    with AutomaticKeepAliveClientMixin<AnalyticsScreen> {
+  @override
+  bool get wantKeepAlive => true;
   Map<String, dynamic>? _overview;
   Map<String, dynamic>? _periods;
   bool _loading = true;
@@ -161,6 +164,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // AutomaticKeepAliveClientMixin
     if (_loading) return const ShimmerList(grid: true);
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
     final o = _overview!;
@@ -315,17 +319,7 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
           {'uid': widget.uid, 'server': widget.server});
       final url = asStr((d as Map)['url']);
       if (!mounted) return;
-      showDialog(context: context, builder: (_) => AlertDialog(
-        title: const Text('Share link'),
-        content: SelectableText(url),
-        actions: [
-          TextButton(onPressed: () {
-            Clipboard.setData(ClipboardData(text: url));
-            toast(context, 'Link copied');
-          }, child: const Text('Copy link')),
-          TextButton(onPressed: () => Navigator.pop(context),
-              child: const Text('Close')),
-        ]));
+      showDialog(context: context, builder: (_) => _ShareLinkDialog(url: url));
     } on ApiException catch (e) { if (mounted) toast(context, e.message); }
   }
 
@@ -432,5 +426,70 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
       PrimaryButton(label: 'Share this player', icon: Icons.share_rounded,
           onPressed: _share),
     ]);
+  }
+}
+
+/// Share-link dialog in the app's Mono style: white paper surface, ink
+/// border, kRadiusLg corners and the single hard shadow — header with a
+/// bordered icon badge, the URL in a bordered inset box, a solid-ink
+/// Copy button and an outlined Close button.
+class _ShareLinkDialog extends StatelessWidget {
+  final String url;
+  const _ShareLinkDialog({required this.url});
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      clipBehavior: Clip.none,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(kRadiusLg),
+          border: Border.all(color: t.borderColor, width: t.borderWidth),
+          boxShadow: t.cardShadow,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              const IconBadge(Icons.share_rounded, size: 40),
+              const SizedBox(width: 12),
+              Text('Share link', style: context.tt.titleLarge),
+            ]),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: BorderRadius.circular(kRadiusSm),
+                border: Border.all(color: t.borderColor, width: 1.2),
+              ),
+              child: SelectableText(url,
+                  style: const TextStyle(fontFamily: 'monospace',
+                      fontSize: 13, fontWeight: FontWeight.w600, height: 1.35)),
+            ),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'Copy link',
+              icon: Icons.content_copy_rounded,
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: url));
+                toast(context, 'Link copied');
+              },
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

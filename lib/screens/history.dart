@@ -9,7 +9,10 @@ class HistoryScreen extends StatefulWidget {
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
+class _HistoryScreenState extends State<HistoryScreen>
+    with AutomaticKeepAliveClientMixin<HistoryScreen> {
+  @override
+  bool get wantKeepAlive => true;
   final _q = TextEditingController();
   String _server = '';
   String _source = '';
@@ -87,12 +90,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ]),
       );
 
+  Future<void> _deleteRow(Map<String, dynamic> r) async {
+    if (await confirmDialog(context, 'Delete entry',
+        'Delete this history entry?')) {
+      try {
+        await ApiClient.instance.deleteJson('/api/history',
+            q: {'id': '${r['id']}'});
+        _load();
+      } on ApiException catch (e) {
+        if (mounted) toast(context, e.message);
+      }
+    }
+  }
+
+  Widget _entryCard(int i) {
+    final r = (_rows[i] as Map).cast<String, dynamic>();
+    return FadeIn(index: i, child: Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _HistoryCard(row: r, onDelete: () => _deleteRow(r)),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    super.build(context); // AutomaticKeepAliveClientMixin
+    // The whole page — search bar, both filter DockBoxes, the entries
+    // header row, the entry cards and the pagination bar — lives in ONE
+    // ListView, so scrolling anywhere scrolls everything. (Previously the
+    // header widgets were pinned above a separate entries-only list.)
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance),
+        children: [
           Row(children: [
             Expanded(child: TextField(
               controller: _q,
@@ -170,65 +201,53 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   style: TextStyle(color: Color(0xFFE5484D))),
             ),
           ]),
-        ]),
+          const SizedBox(height: 2),
+          if (_loading)
+            const ShimmerCards()
+          else if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: ErrorView(message: _error!, onRetry: _load),
+            )
+          else if (_rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: EmptyState(
+                  icon: Icons.history_rounded,
+                  title: 'No history found',
+                  message: 'Try different filters, or send some likes first.'),
+            )
+          else ...[
+            for (var i = 0; i < _rows.length; i++) _entryCard(i),
+          ],
+          const SizedBox(height: 2),
+          Center(child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: context.tokens.cardColor,
+              borderRadius: BorderRadius.circular(kRadiusMd),
+              border: Border.all(color: context.tokens.borderColor,
+                  width: context.tokens.borderWidth),
+              boxShadow: context.tokens.cardShadow,
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'Previous page',
+                onPressed: _offset > 0 ? () { _offset -= _limit; _load(); } : null,
+                icon: const Icon(Icons.chevron_left_rounded)),
+              Text('Page ${(_offset ~/ _limit) + 1} of '
+                  '${((_total + _limit - 1) ~/ _limit).clamp(1, 9999)}',
+                  style: context.tt.titleSmall),
+              IconButton(
+                tooltip: 'Next page',
+                onPressed: _offset + _limit < _total
+                    ? () { _offset += _limit; _load(); } : null,
+                icon: const Icon(Icons.chevron_right_rounded)),
+            ]),
+          )),
+        ],
       ),
-      Expanded(child: _loading
-          ? const ShimmerList()
-          : _error != null
-              ? ErrorView(message: _error!, onRetry: _load)
-              : _rows.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.history_rounded,
-                      title: 'No history found',
-                      message: 'Try different filters, or send some likes first.')
-                  : RefreshIndicator(onRefresh: _load,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
-                        itemCount: _rows.length,
-                        itemBuilder: (_, i) {
-                          final r = (_rows[i] as Map).cast<String, dynamic>();
-                          return FadeIn(index: i, child: Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _HistoryCard(row: r, onDelete: () async {
-                              if (await confirmDialog(context, 'Delete entry',
-                                  'Delete this history entry?')) {
-                                try {
-                                  await ApiClient.instance.deleteJson('/api/history',
-                                      q: {'id': '${r['id']}'});
-                                  _load();
-                                } on ApiException catch (e) {
-                                  if (mounted) toast(context, e.message);
-                                }
-                              }
-                            }),
-                          ));
-                        }))),
-      Container(
-        margin: const EdgeInsets.fromLTRB(18, 2, 18, kDockClearance),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          color: context.tokens.cardColor,
-          borderRadius: BorderRadius.circular(kRadiusMd),
-          border: Border.all(color: context.tokens.borderColor,
-              width: context.tokens.borderWidth),
-          boxShadow: context.tokens.cardShadow,
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            tooltip: 'Previous page',
-            onPressed: _offset > 0 ? () { _offset -= _limit; _load(); } : null,
-            icon: const Icon(Icons.chevron_left_rounded)),
-          Text('Page ${(_offset ~/ _limit) + 1} of '
-              '${((_total + _limit - 1) ~/ _limit).clamp(1, 9999)}',
-              style: context.tt.titleSmall),
-          IconButton(
-            tooltip: 'Next page',
-            onPressed: _offset + _limit < _total
-                ? () { _offset += _limit; _load(); } : null,
-            icon: const Icon(Icons.chevron_right_rounded)),
-        ]),
-      ),
-    ]);
+    );
   }
 }
 

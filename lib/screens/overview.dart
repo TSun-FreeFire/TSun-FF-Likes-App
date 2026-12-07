@@ -11,7 +11,10 @@ class OverviewScreen extends StatefulWidget {
   State<OverviewScreen> createState() => _OverviewScreenState();
 }
 
-class _OverviewScreenState extends State<OverviewScreen> {
+class _OverviewScreenState extends State<OverviewScreen>
+    with AutomaticKeepAliveClientMixin<OverviewScreen> {
+  @override
+  bool get wantKeepAlive => true;
   Map<String, dynamic>? _status;
   Map<String, dynamic>? _stats;
   List<dynamic> _recent = [];
@@ -65,6 +68,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // AutomaticKeepAliveClientMixin
     if (_loading && _status == null) return const ShimmerList(grid: true);
     if (_error != null && _status == null) {
       return ErrorView(message: _error!, onRetry: _load);
@@ -90,7 +94,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
           // ---------- HERO bento tile ----------
           FadeIn(index: 0, child: GlassCard(
             dark: true,
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Icon(Icons.favorite_rounded, color: Colors.white, size: 19),
@@ -109,10 +113,10 @@ class _OverviewScreenState extends State<OverviewScreen> {
                           fontWeight: FontWeight.w700)),
                 ),
               ]),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               CountUp(asInt(likes['today']),
-                  style: const TextStyle(color: Colors.white, fontSize: 52,
-                      fontWeight: FontWeight.w800, letterSpacing: -1.6, height: 1.05)),
+                  style: const TextStyle(color: Colors.white, fontSize: 44,
+                      fontWeight: FontWeight.w800, letterSpacing: -1.4, height: 1.05)),
               const SizedBox(height: 4),
               Text('of ${fmtNum(asInt(s['daily_limit']))} daily limit • '
                   'total ${fmtNum(asInt(likes['total']))} likes all time',
@@ -120,12 +124,12 @@ class _OverviewScreenState extends State<OverviewScreen> {
                       fontSize: 13, fontWeight: FontWeight.w600)),
             ]),
           )),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           // ---------- Bento row ----------
           FadeIn(index: 1, child: GridView.count(
             crossAxisCount: 2, shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.28,
+            mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.38,
             children: [
               BentoTile(label: 'Total likes', icon: Icons.all_inclusive_rounded,
                   value: asInt(likes['total'])),
@@ -133,7 +137,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                   value: asInt(likes['total_runs']),
                   sub: '${fmtNum(asInt(likes['today_runs']))} today'),
               GlassCard(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Row(children: [
@@ -142,7 +146,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                     Text('${fmtNum(asInt(jobs['total']))} total',
                         style: context.tt.labelSmall),
                   ]),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Text('${asInt(jobs['active'])} active',
                       style: context.tt.headlineMedium,
                       maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -150,7 +154,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 ]),
               ),
               GlassCard(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Row(children: [
@@ -159,7 +163,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                     Text('${(tokenPct * 100).round()}%',
                         style: context.tt.labelSmall),
                   ]),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   CountUp(valid, style: context.tt.headlineMedium),
                   Text('Valid tokens • ${fmtNum(asInt(accounts['total']))} accounts',
                       style: context.tt.bodySmall,
@@ -168,7 +172,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
               ),
             ],
           )),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           // ---------- Quick actions ----------
           FadeIn(index: 2, child: Column(children: [
             const SectionHeader('Quick actions'),
@@ -189,7 +193,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 onTap: () => _refreshTokens(true))),
             ]),
           ])),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           // ---------- Chart ----------
           FadeIn(index: 3, child: Column(children: [
             const SectionHeader('Activity'),
@@ -207,7 +211,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
               ]),
             ])),
           ])),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           // ---------- Recent activity timeline ----------
           if (_recent.isNotEmpty) ...[
             FadeIn(index: 4, child: Column(children: [
@@ -222,7 +226,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 ]),
               ),
             ])),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
           ],
           // ---------- System ----------
           FadeIn(index: 5, child: Column(children: [
@@ -292,7 +296,7 @@ class _QuickAction extends StatelessWidget {
     return PressScale(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
         decoration: BoxDecoration(
           color: filled ? context.scheme.primary : t.cardColor,
           borderRadius: BorderRadius.circular(kRadiusMd),
@@ -300,8 +304,8 @@ class _QuickAction extends StatelessWidget {
           boxShadow: t.cardShadow,
         ),
         child: Column(children: [
-          Icon(icon, size: 22, color: filled ? Colors.white : context.scheme.primary),
-          const SizedBox(height: 7),
+          Icon(icon, size: 21, color: filled ? Colors.white : context.scheme.primary),
+          const SizedBox(height: 6),
           Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700,
               color: filled ? Colors.white : null),
               maxLines: 1, overflow: TextOverflow.ellipsis),

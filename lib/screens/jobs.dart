@@ -9,7 +9,10 @@ class JobsScreen extends StatefulWidget {
   State<JobsScreen> createState() => JobsScreenState();
 }
 
-class JobsScreenState extends State<JobsScreen> {
+class JobsScreenState extends State<JobsScreen>
+    with AutomaticKeepAliveClientMixin<JobsScreen> {
+  @override
+  bool get wantKeepAlive => true;
   List<dynamic> _jobs = [];
   bool _loading = true;
   String? _error;
@@ -111,6 +114,7 @@ class JobsScreenState extends State<JobsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // AutomaticKeepAliveClientMixin
     if (_loading) return const ShimmerList();
     if (_error != null) return ErrorView(message: _error!, onRetry: load);
     return Stack(children: [

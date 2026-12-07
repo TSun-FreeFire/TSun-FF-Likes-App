@@ -418,7 +418,7 @@ class BentoTile extends StatelessWidget {
     required this.icon, this.sub, this.valueStyle});
   @override
   Widget build(BuildContext context) => GlassCard(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Row(children: [
@@ -428,7 +428,7 @@ class BentoTile extends StatelessWidget {
               Flexible(child: Text(sub!, style: context.tt.labelSmall,
                   maxLines: 1, overflow: TextOverflow.ellipsis)),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           CountUp(value,
               style: valueStyle ?? context.tt.headlineMedium),
           Text(label, style: context.tt.bodySmall,
@@ -700,6 +700,22 @@ class ShimmerList extends StatelessWidget {
             ],
           ],
         ),
+      );
+}
+
+/// Shimmer placeholder cards with no scroll view of their own — for use
+/// as children inside another scroll view (e.g. a single-scroll page).
+class ShimmerCards extends StatelessWidget {
+  final int count;
+  const ShimmerCards({super.key, this.count = 5});
+  @override
+  Widget build(BuildContext context) => _ShimmerWrap(
+        child: Column(children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            const ShimmerBox(height: 84),
+          ],
+        ]),
       );
 }
 
