@@ -9,7 +9,10 @@ class HistoryScreen extends StatefulWidget {
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
+class _HistoryScreenState extends State<HistoryScreen>
+    with AutomaticKeepAliveClientMixin<HistoryScreen> {
+  @override
+  bool get wantKeepAlive => true;
   final _q = TextEditingController();
   String _server = '';
   String _source = '';
@@ -67,107 +70,234 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } on ApiException catch (e) { if (mounted) toast(context, e.message); }
   }
 
+  Future<void> _wipe() async {
+    if (await confirmDialog(context, 'Wipe history',
+        'Delete ALL history entries? This cannot be undone.', danger: true)) {
+      try {
+        await ApiClient.instance.deleteJson('/api/history', q: {'all': '1'});
+        _offset = 0; _load();
+      } on ApiException catch (e) { if (mounted) toast(context, e.message); }
+    }
+  }
+
+  Widget _filterRow(List<Widget> children) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 7),
+            children[i],
+          ],
+        ]),
+      );
+
+  Future<void> _deleteRow(Map<String, dynamic> r) async {
+    if (await confirmDialog(context, 'Delete entry',
+        'Delete this history entry?')) {
+      try {
+        await ApiClient.instance.deleteJson('/api/history',
+            q: {'id': '${r['id']}'});
+        _load();
+      } on ApiException catch (e) {
+        if (mounted) toast(context, e.message);
+      }
+    }
+  }
+
+  Widget _entryCard(int i) {
+    final r = (_rows[i] as Map).cast<String, dynamic>();
+    return FadeIn(index: i, child: Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _HistoryCard(row: r, onDelete: () => _deleteRow(r)),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Padding(padding: const EdgeInsets.all(12), child: Column(children: [
-        Row(children: [
-          Expanded(child: TextField(controller: _q,
-            decoration: const InputDecoration(
-                labelText: 'Search UID / player', border: OutlineInputBorder()),
-            onSubmitted: (_) { _offset = 0; _load(); })),
-          const SizedBox(width: 8),
-          IconButton(icon: const Icon(Icons.search),
-              onPressed: () { _offset = 0; _load(); }),
-          IconButton(icon: const Icon(Icons.download), onPressed: _export,
-              tooltip: 'Export CSV'),
-        ]),
-        const SizedBox(height: 8),
-        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-          ChoiceChip(label: const Text('All servers'), selected: _server.isEmpty,
-              onSelected: (_) => setState(() { _server = ''; _offset = 0; _load(); })),
-          for (final s in kServers) Padding(padding: const EdgeInsets.only(left: 6),
-            child: ChoiceChip(label: Text(s), selected: _server == s,
-                onSelected: (_) => setState(() { _server = s; _offset = 0; _load(); }))),
-          const SizedBox(width: 12),
-          for (final src in ['', 'manual', 'job'])
-            Padding(padding: const EdgeInsets.only(left: 6),
-              child: ChoiceChip(label: Text(src.isEmpty ? 'Any source' : src),
-                  selected: _source == src,
-                  onSelected: (_) => setState(() { _source = src; _offset = 0; _load(); }))),
-          const SizedBox(width: 12),
-          for (final d in [0, 1, 7, 30])
-            Padding(padding: const EdgeInsets.only(left: 6),
-              child: ChoiceChip(label: Text(d == 0 ? 'All time' : '${d}d'),
-                  selected: _days == d,
-                  onSelected: (_) => setState(() { _days = d; _offset = 0; _load(); }))),
+    super.build(context); // AutomaticKeepAliveClientMixin
+    // The whole page — search bar, both filter DockBoxes, the entries
+    // header row, the entry cards and the pagination bar — lives in ONE
+    // ListView, so scrolling anywhere scrolls everything. (Previously the
+    // header widgets were pinned above a separate entries-only list.)
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance),
+        children: [
+          Row(children: [
+            Expanded(child: TextField(
+              controller: _q,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) { _offset = 0; _load(); },
+              decoration: InputDecoration(
+                hintText: 'Search UID or player…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(
+                  tooltip: 'Search',
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  onPressed: () { _offset = 0; _load(); }),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(kRadiusMd)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(kRadiusMd),
+                    borderSide: BorderSide(color: context.tokens.borderColor,
+                        width: context.tokens.borderWidth)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(kRadiusMd),
+                    borderSide: BorderSide(color: context.scheme.primary, width: 1.8)),
+              ),
+            )),
+            const SizedBox(width: 9),
+            IconButton(
+              tooltip: 'Export CSV',
+              onPressed: _export,
+              icon: const Icon(Icons.download_rounded),
+              style: IconButton.styleFrom(
+                backgroundColor: context.tokens.cardColor,
+                side: BorderSide(color: context.tokens.borderColor,
+                    width: context.tokens.borderWidth),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(kRadiusMd)),
+                padding: const EdgeInsets.all(13),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: DockBox(child: _filterRow([
+              PillChoice(label: 'All servers', selected: _server.isEmpty,
+                  onTap: () => setState(() { _server = ''; _offset = 0; _load(); })),
+              for (final s in kServers)
+                PillChoice(label: s, selected: _server == s,
+                    onTap: () => setState(() { _server = s; _offset = 0; _load(); })),
+            ])),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: DockBox(child: _filterRow([
+              for (final src in ['', 'manual', 'job'])
+                PillChoice(
+                    label: src.isEmpty ? 'Any source' : src,
+                    icon: src == 'job' ? Icons.schedule_rounded : src == 'manual' ? Icons.touch_app_rounded : Icons.all_inclusive_rounded,
+                    selected: _source == src,
+                    onTap: () => setState(() { _source = src; _offset = 0; _load(); })),
+              for (final d in [0, 1, 7, 30])
+                PillChoice(label: d == 0 ? 'All time' : 'Last ${d}d',
+                    selected: _days == d,
+                    onTap: () => setState(() { _days = d; _offset = 0; _load(); })),
+            ])),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Text('$_total entries', style: context.tt.titleSmall),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _wipe,
+              icon: const Icon(Icons.delete_forever_rounded,
+                  color: Color(0xFFE5484D), size: 18),
+              label: const Text('Wipe all',
+                  style: TextStyle(color: Color(0xFFE5484D))),
+            ),
+          ]),
+          const SizedBox(height: 2),
+          if (_loading)
+            const ShimmerCards()
+          else if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: ErrorView(message: _error!, onRetry: _load),
+            )
+          else if (_rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: EmptyState(
+                  icon: Icons.history_rounded,
+                  title: 'No history found',
+                  message: 'Try different filters, or send some likes first.'),
+            )
+          else ...[
+            for (var i = 0; i < _rows.length; i++) _entryCard(i),
+          ],
+          const SizedBox(height: 2),
+          Center(child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: context.tokens.cardColor,
+              borderRadius: BorderRadius.circular(kRadiusMd),
+              border: Border.all(color: context.tokens.borderColor,
+                  width: context.tokens.borderWidth),
+              boxShadow: context.tokens.cardShadow,
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'Previous page',
+                onPressed: _offset > 0 ? () { _offset -= _limit; _load(); } : null,
+                icon: const Icon(Icons.chevron_left_rounded)),
+              Text('Page ${(_offset ~/ _limit) + 1} of '
+                  '${((_total + _limit - 1) ~/ _limit).clamp(1, 9999)}',
+                  style: context.tt.titleSmall),
+              IconButton(
+                tooltip: 'Next page',
+                onPressed: _offset + _limit < _total
+                    ? () { _offset += _limit; _load(); } : null,
+                icon: const Icon(Icons.chevron_right_rounded)),
+            ]),
+          )),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryCard extends StatelessWidget {
+  final Map<String, dynamic> row;
+  final VoidCallback onDelete;
+  const _HistoryCard({required this.row, required this.onDelete});
+  @override
+  Widget build(BuildContext context) {
+    final r = row;
+    final ok = asInt(r['ok']) == 1;
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AvatarX(uid: asStr(r['uid']), size: 46),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(asStr(r['player'], '—'),
+                style: context.tt.titleSmall,
+                maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: ok
+                    ? const Color(0xFF1FAD6B).withOpacity(0.13)
+                    : const Color(0xFFE5484D).withOpacity(0.12),
+                borderRadius: BorderRadius.circular(999)),
+              child: Text('+${asInt(r['given'])}',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800,
+                      color: ok ? const Color(0xFF178A54) : const Color(0xFFC62F35))),
+            ),
+          ]),
+          const SizedBox(height: 3),
+          Text('${asStr(r['uid'])} • ${asStr(r['server'])} • ${asStr(r['source'])}'
+              '${r['job_id'] != null ? ' • job ${r['job_id']}' : ''}',
+              style: context.tt.bodySmall),
+          Text('${fmtNum(asInt(r['likes_before']))} → ${fmtNum(asInt(r['likes_after']))} • ${fmtTs(r['ts'])}',
+              style: context.tt.bodySmall),
+          if (asStr(r['detail']).isNotEmpty)
+            Text(asStr(r['detail']), style: context.tt.bodySmall,
+                maxLines: 2, overflow: TextOverflow.ellipsis),
         ])),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('$_total entries'),
-          TextButton.icon(
-            onPressed: () async {
-              if (await confirmDialog(context, 'Wipe history',
-                  'Delete ALL history entries? This cannot be undone.')) {
-                try {
-                  await ApiClient.instance.deleteJson('/api/history', q: {'all': '1'});
-                  _offset = 0; _load();
-                } on ApiException catch (e) { if (mounted) toast(context, e.message); }
-              }
-            },
-            icon: const Icon(Icons.delete_forever, color: Colors.red),
-            label: const Text('Wipe all', style: TextStyle(color: Colors.red))),
-        ]),
-      ])),
-      Expanded(child: _loading
-          ? const ShimmerList()
-          : _error != null
-              ? ErrorView(message: _error!, onRetry: _load)
-              : RefreshIndicator(onRefresh: _load,
-                  child: ListView.builder(
-                    itemCount: _rows.length,
-                    itemBuilder: (_, i) {
-                      final r = (_rows[i] as Map).cast<String, dynamic>();
-                      return GlassCard(child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundImage: NetworkImage(ApiClient.instance.avatarUrl(asStr(r['uid']))),
-                          onBackgroundImageError: (_, __) {},
-                          child: const Icon(Icons.person)),
-                        title: Text('${asStr(r['player'], '—')} • +${asInt(r['given'])}'),
-                        subtitle: Text(
-                          '${asStr(r['uid'])} • ${asStr(r['server'])} • ${asStr(r['source'])}'
-                          '${r['job_id'] != null ? ' • job ${r['job_id']}' : ''}\n'
-                          '${fmtNum(asInt(r['likes_before']))} → ${fmtNum(asInt(r['likes_after']))} • ${fmtTs(r['ts'])}'
-                          '${asStr(r['detail']).isNotEmpty ? '\n${asStr(r['detail'])}' : ''}'),
-                        isThreeLine: true,
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(asInt(r['ok']) == 1 ? Icons.check_circle : Icons.error,
-                              color: asInt(r['ok']) == 1 ? Colors.green : Colors.red),
-                          IconButton(icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              if (await confirmDialog(context, 'Delete entry',
-                                  'Delete this history entry?')) {
-                                try {
-                                  await ApiClient.instance.deleteJson('/api/history',
-                                      q: {'id': '${r['id']}'});
-                                  _load();
-                                } on ApiException catch (e) {
-                                  if (mounted) toast(context, e.message);
-                                }
-                              }
-                            }),
-                        ]),
-                      ));
-                    }))),
-      Padding(padding: const EdgeInsets.all(8), child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          TextButton(onPressed: _offset > 0
-              ? () { _offset -= _limit; _load(); } : null,
-              child: const Text('‹ Prev')),
-          Text('Page ${(_offset ~/ _limit) + 1}'),
-          TextButton(onPressed: _offset + _limit < _total
-              ? () { _offset += _limit; _load(); } : null,
-              child: const Text('Next ›')),
-        ])),
-    ]);
+        IconButton(
+          tooltip: 'Delete entry',
+          onPressed: onDelete,
+          icon: const Icon(Icons.delete_outline_rounded, size: 19),
+          visualDensity: VisualDensity.compact,
+        ),
+      ]),
+    );
   }
 }
