@@ -106,13 +106,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   icon: const Icon(Icons.arrow_forward_rounded),
                   onPressed: () { _offset = 0; _load(); }),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(context.isMono ? 6 : 999)),
+                    borderRadius: BorderRadius.circular(kRadiusMd)),
                 enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(context.isMono ? 6 : 999),
+                    borderRadius: BorderRadius.circular(kRadiusMd),
                     borderSide: BorderSide(color: context.tokens.borderColor,
                         width: context.tokens.borderWidth)),
                 focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(context.isMono ? 6 : 999),
+                    borderRadius: BorderRadius.circular(kRadiusMd),
                     borderSide: BorderSide(color: context.scheme.primary, width: 1.8)),
               ),
             )),
@@ -126,7 +126,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 side: BorderSide(color: context.tokens.borderColor,
                     width: context.tokens.borderWidth),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(context.isMono ? 6 : 16)),
+                    borderRadius: BorderRadius.circular(kRadiusMd)),
                 padding: const EdgeInsets.all(13),
               ),
             ),
@@ -202,10 +202,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: context.tokens.cardColor,
-          borderRadius: BorderRadius.circular(context.isMono ? 6 : 999),
+          borderRadius: BorderRadius.circular(kRadiusMd),
           border: Border.all(color: context.tokens.borderColor,
               width: context.tokens.borderWidth),
-          boxShadow: context.isMono ? null : context.tokens.cardShadow,
+          boxShadow: context.tokens.cardShadow,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(

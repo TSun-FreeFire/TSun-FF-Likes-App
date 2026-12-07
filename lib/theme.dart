@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,29 +5,51 @@ import 'package:shimmer/shimmer.dart';
 import 'api.dart';
 
 // =====================================================================
-// TSun design system v2 — "Pastel Glass" / "Mono" (Material 3 Expressive)
-// Tokens drive both brand modes; every component below reads them.
+// TSun design system — "Mono" (Material 3, paper-and-ink)
+// One theme only. Paper #FDFCF8, ink #1C1C1C, 1.5px ink borders,
+// hard offset shadows (3,3), no gradients, no blur, no tint colors.
+//
+// Corner-radius scale (use only these):
+//   kRadiusSm = 4   chips, icon badges, small insets
+//   kRadiusMd = 6   cards, buttons, inputs, pills, dock buttons
+//   kRadiusLg = 10  sheets, dialogs, dock shell, hero marks
+// Avatars are rounded squares at 30% of their size.
 // =====================================================================
 
+const double kRadiusSm = 4;
+const double kRadiusMd = 6;
+const double kRadiusLg = 10;
+
+const Color kInk = Color(0xFF1C1C1C);
+const Color kPaper = Color(0xFFFDFCF8);
+const Color kMuted = Color(0xFF5A5A5A);
+const Color kFaint = Color(0xFF9A9A9A);
+const Color kSoft = Color(0xFFEEEEEE);
+const Color kOk = Color(0xFF1FAD6B);
+const Color kOkDark = Color(0xFF178A54);
+const Color kErr = Color(0xFFE5484D);
+const Color kErrDark = Color(0xFFC62F35);
+
+/// The single hard shadow used by every raised surface.
+const List<BoxShadow> kHardShadow = [
+  BoxShadow(color: kInk, blurRadius: 0, offset: Offset(3, 3)),
+];
+
 class TsunTokens extends ThemeExtension<TsunTokens> {
-  final bool mono;
   final double cardRadius;
   final Color cardColor;
   final Color borderColor;
   final double borderWidth;
   final List<BoxShadow> cardShadow;
-  final Gradient accentGradient;
-  final Color accentSoft; // tinted icon-chip background
+  final Color accentSoft; // neutral icon-chip / inset background
   final Color mutedText;
   final Color faintText;
   const TsunTokens({
-    required this.mono,
     required this.cardRadius,
     required this.cardColor,
     required this.borderColor,
     required this.borderWidth,
     required this.cardShadow,
-    required this.accentGradient,
     required this.accentSoft,
     required this.mutedText,
     required this.faintText,
@@ -43,7 +64,6 @@ extension TsunX on BuildContext {
   TsunTokens get tokens => Theme.of(this).extension<TsunTokens>()!;
   ColorScheme get scheme => Theme.of(this).colorScheme;
   TextTheme get tt => Theme.of(this).textTheme;
-  bool get isMono => tokens.mono;
 }
 
 const _font = 'PlusJakartaSans';
@@ -70,211 +90,84 @@ TextTheme _typeScale(Color ink, Color muted) {
   );
 }
 
-InputDecorationTheme _inputTheme({required Color fill, required Color border,
-    required Color focus, required double radius}) {
+InputDecorationTheme _inputTheme() {
   OutlineInputBorder b(Color c, double w) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: BorderRadius.circular(kRadiusMd),
       borderSide: BorderSide(color: c, width: w));
   return InputDecorationTheme(
     filled: true,
-    fillColor: fill,
+    fillColor: Colors.white,
     contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-    border: b(border, 1.2),
-    enabledBorder: b(border, 1.2),
-    focusedBorder: b(focus, 1.8),
-    errorBorder: b(const Color(0xFFE5484D), 1.4),
-    focusedErrorBorder: b(const Color(0xFFE5484D), 1.8),
+    border: b(kInk, 1.2),
+    enabledBorder: b(kInk, 1.2),
+    focusedBorder: b(kInk, 1.8),
+    errorBorder: b(kErr, 1.4),
+    focusedErrorBorder: b(kErr, 1.8),
     labelStyle: const TextStyle(fontFamily: _font, fontWeight: FontWeight.w600, fontSize: 14),
-    floatingLabelStyle: TextStyle(fontFamily: _font, fontWeight: FontWeight.w700,
-        fontSize: 13, color: focus),
+    floatingLabelStyle: const TextStyle(fontFamily: _font, fontWeight: FontWeight.w700,
+        fontSize: 13, color: kInk),
     hintStyle: TextStyle(fontFamily: _font, fontWeight: FontWeight.w500,
-        color: focus.withOpacity(0.45)),
+        color: kInk.withOpacity(0.45)),
   );
 }
 
-PageTransitionsTheme get _transitions => const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-    });
-
-ThemeData pastelTheme() {
-  const ink = Color(0xFF2B1B24);
-  const muted = Color(0xFF8A6B7A);
-  const primary = Color(0xFFD6336C);
+ThemeData appTheme() {
   final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFFF2A7BB),
+    seedColor: kInk,
     brightness: Brightness.light,
   ).copyWith(
-    surface: const Color(0xFFFFFBFC),
-    primary: primary,
-    onPrimary: Colors.white,
-    primaryContainer: const Color(0xFFFFD9E6),
-    secondary: const Color(0xFF7C5CD6),
-    error: const Color(0xFFE5484D),
-  );
-  const tokens = TsunTokens(
-    mono: false,
-    cardRadius: 26,
-    cardColor: Color(0xCCFFFFFF),
-    borderColor: Color(0xFFFFFFFF),
-    borderWidth: 1.2,
-    cardShadow: [
-      BoxShadow(color: Color(0x14D6336C), blurRadius: 24, offset: Offset(0, 10)),
-      BoxShadow(color: Color(0x0A7C5CD6), blurRadius: 8, offset: Offset(0, 2)),
-    ],
-    accentGradient: LinearGradient(
-      colors: [Color(0xFFFF6B9D), Color(0xFFD6336C), Color(0xFF8E44EC)],
-      begin: Alignment.topLeft, end: Alignment.bottomRight),
-    accentSoft: Color(0xFFFFE3EE),
-    mutedText: muted,
-    faintText: Color(0xFFB99CA9),
-  );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: const Color(0xFFFDF3F6),
-    fontFamily: _font,
-    textTheme: _typeScale(ink, muted),
-    extensions: const [tokens],
-    pageTransitionsTheme: _transitions,
-    cardTheme: CardThemeData(
-      elevation: 0,
-      color: tokens.cardColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      foregroundColor: ink,
-      systemOverlayStyle: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark),
-      titleTextStyle: TextStyle(fontFamily: _font, color: ink,
-          fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-    ),
-    inputDecorationTheme: _inputTheme(
-        fill: const Color(0xB3FFFFFF), border: const Color(0xFFF3C3D4),
-        focus: primary, radius: 18),
-    chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      side: const BorderSide(color: Color(0xFFF3C3D4)),
-      backgroundColor: const Color(0xB3FFFFFF),
-      selectedColor: primary,
-      labelStyle: const TextStyle(fontFamily: _font, fontWeight: FontWeight.w700, fontSize: 13),
-      secondaryLabelStyle: const TextStyle(fontFamily: _font, fontWeight: FontWeight.w700,
-          fontSize: 13, color: Colors.white),
-      checkmarkColor: Colors.white,
-      showCheckmark: false,
-    ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-      minimumSize: const Size(0, 54),
-      textStyle: const TextStyle(fontFamily: _font, fontSize: 15.5, fontWeight: FontWeight.w800),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-    )),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 50),
-      side: const BorderSide(color: Color(0xFFF3C3D4), width: 1.2),
-      textStyle: const TextStyle(fontFamily: _font, fontSize: 14, fontWeight: FontWeight.w700),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-    )),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
-      textStyle: const TextStyle(fontFamily: _font, fontSize: 13.5, fontWeight: FontWeight.w700),
-    )),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Colors.white : const Color(0xFFC9A7B5)),
-      trackColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? primary : const Color(0xFFF0D7E0)),
-      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-    ),
-    dividerTheme: const DividerThemeData(color: Color(0xFFF3DCE5), thickness: 1, space: 1),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF2B1B24),
-      contentTextStyle: const TextStyle(fontFamily: _font, color: Colors.white,
-          fontWeight: FontWeight.w600, fontSize: 13.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Color(0xFFFFFBFC),
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
-      dragHandleColor: Color(0xFFEBC6D4),
-      showDragHandle: true,
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: const Color(0xFFFFFBFC),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: const TextStyle(fontFamily: _font, color: ink,
-          fontSize: 19, fontWeight: FontWeight.w800),
-      contentTextStyle: const TextStyle(fontFamily: _font, color: ink,
-          fontSize: 14.5, fontWeight: FontWeight.w500, height: 1.4),
-    ),
-  );
-}
-
-ThemeData monoTheme() {
-  const ink = Color(0xFF1C1C1C);
-  const muted = Color(0xFF5A5A5A);
-  const paper = Color(0xFFFDFCF8);
-  final scheme = ColorScheme.fromSeed(
-    seedColor: ink,
-    brightness: Brightness.light,
-  ).copyWith(
-    surface: paper,
-    primary: ink,
+    surface: kPaper,
+    primary: kInk,
     onPrimary: Colors.white,
     primaryContainer: const Color(0xFFEAEAEA),
-    secondary: ink,
-    error: ink,
+    secondary: kInk,
+    error: kInk,
   );
   const tokens = TsunTokens(
-    mono: true,
-    cardRadius: 6,
+    cardRadius: kRadiusMd,
     cardColor: Colors.white,
-    borderColor: ink,
+    borderColor: kInk,
     borderWidth: 1.5,
-    cardShadow: [BoxShadow(color: ink, blurRadius: 0, offset: Offset(3, 3))],
-    accentGradient: LinearGradient(colors: [ink, ink]),
-    accentSoft: Color(0xFFEEEEEE),
-    mutedText: muted,
-    faintText: Color(0xFF9A9A9A),
+    cardShadow: kHardShadow,
+    accentSoft: kSoft,
+    mutedText: kMuted,
+    faintText: kFaint,
   );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: paper,
+    scaffoldBackgroundColor: kPaper,
     fontFamily: _font,
-    textTheme: _typeScale(ink, muted),
+    textTheme: _typeScale(kInk, kMuted),
     extensions: const [tokens],
-    pageTransitionsTheme: _transitions,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+    }),
     cardTheme: CardThemeData(
       elevation: 0,
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(6),
-        side: const BorderSide(color: ink, width: 1.5),
+        borderRadius: BorderRadius.circular(kRadiusMd),
+        side: const BorderSide(color: kInk, width: 1.5),
       ),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: paper,
+      backgroundColor: kPaper,
       elevation: 0,
       scrolledUnderElevation: 0,
-      foregroundColor: ink,
+      foregroundColor: kInk,
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark),
-      titleTextStyle: TextStyle(fontFamily: _font, color: ink,
+      titleTextStyle: TextStyle(fontFamily: _font, color: kInk,
           fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.3),
     ),
-    inputDecorationTheme: _inputTheme(
-        fill: Colors.white, border: ink, focus: ink, radius: 6),
+    inputDecorationTheme: _inputTheme(),
     chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      side: const BorderSide(color: ink, width: 1.2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusMd)),
+      side: const BorderSide(color: kInk, width: 1.2),
       backgroundColor: Colors.white,
-      selectedColor: ink,
+      selectedColor: kInk,
       labelStyle: const TextStyle(fontFamily: _font, fontWeight: FontWeight.w700, fontSize: 13),
       secondaryLabelStyle: const TextStyle(fontFamily: _font, fontWeight: FontWeight.w700,
           fontSize: 13, color: Colors.white),
@@ -284,49 +177,49 @@ ThemeData monoTheme() {
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       minimumSize: const Size(0, 54),
       textStyle: const TextStyle(fontFamily: _font, fontSize: 15.5, fontWeight: FontWeight.w800),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusMd)),
     )),
     outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
       minimumSize: const Size(0, 50),
-      side: const BorderSide(color: ink, width: 1.5),
+      side: const BorderSide(color: kInk, width: 1.5),
       textStyle: const TextStyle(fontFamily: _font, fontSize: 14, fontWeight: FontWeight.w700),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusMd)),
     )),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
       textStyle: const TextStyle(fontFamily: _font, fontSize: 13.5, fontWeight: FontWeight.w700),
     )),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Colors.white : ink),
+          s.contains(WidgetState.selected) ? Colors.white : kInk),
       trackColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? ink : Colors.white),
-      trackOutlineColor: WidgetStateProperty.all(ink),
+          s.contains(WidgetState.selected) ? kInk : Colors.white),
+      trackOutlineColor: WidgetStateProperty.all(kInk),
     ),
-    dividerTheme: const DividerThemeData(color: ink, thickness: 1, space: 1),
+    dividerTheme: const DividerThemeData(color: kInk, thickness: 1, space: 1),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: ink,
+      backgroundColor: kInk,
       contentTextStyle: const TextStyle(fontFamily: _font, color: Colors.white,
           fontWeight: FontWeight.w600, fontSize: 13.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadiusSm)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-          side: BorderSide(color: ink, width: 1.5),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(10))),
-      dragHandleColor: ink,
+          side: BorderSide(color: kInk, width: 1.5),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(kRadiusLg))),
+      dragHandleColor: kInk,
       showDragHandle: true,
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: ink, width: 1.5)),
-      titleTextStyle: const TextStyle(fontFamily: _font, color: ink,
+          side: const BorderSide(color: kInk, width: 1.5)),
+      titleTextStyle: const TextStyle(fontFamily: _font, color: kInk,
           fontSize: 19, fontWeight: FontWeight.w800),
-      contentTextStyle: const TextStyle(fontFamily: _font, color: ink,
+      contentTextStyle: const TextStyle(fontFamily: _font, color: kInk,
           fontSize: 14.5, fontWeight: FontWeight.w500, height: 1.4),
     ),
   );
@@ -336,54 +229,31 @@ ThemeData monoTheme() {
 // Components
 // =====================================================================
 
-/// Page background: pastel mesh gradient / mono paper.
-class MeshBackground extends StatelessWidget {
+/// Page background: plain paper.
+class PaperBackground extends StatelessWidget {
   final Widget child;
-  const MeshBackground({super.key, required this.child});
+  const PaperBackground({super.key, required this.child});
   @override
-  Widget build(BuildContext context) {
-    if (context.isMono) {
-      return ColoredBox(color: context.scheme.surface, child: child);
-    }
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFFDEDF2), Color(0xFFF6EFFE), Color(0xFFE9F4FF)],
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
-        ),
-      ),
-      child: Stack(children: [
-        Positioned(top: -90, right: -60, child: _blob(const Color(0xFFFFB3CD), 240)),
-        Positioned(top: 190, left: -110, child: _blob(const Color(0xFFCDBCF7), 220)),
-        Positioned(bottom: -100, right: -40, child: _blob(const Color(0xFFAEDCFF), 230)),
-        Positioned.fill(child: child),
-      ]),
-    );
-  }
-
-  Widget _blob(Color c, double size) => ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-        child: Container(width: size, height: size,
-            decoration: BoxDecoration(color: c.withOpacity(0.55), shape: BoxShape.circle)),
-      );
+  Widget build(BuildContext context) =>
+      ColoredBox(color: context.scheme.surface, child: child);
 }
 
-/// The one card used everywhere. Glass in pastel, hard-ink in mono.
+/// The one card used everywhere. White with ink border + hard shadow;
+/// [dark] fills it solid ink (hero cards — text inside must be white).
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final Gradient? gradient;
+  final bool dark;
   const GlassCard({super.key, required this.child,
-    this.padding = const EdgeInsets.all(18), this.onTap, this.gradient});
+    this.padding = const EdgeInsets.all(18), this.onTap, this.dark = false});
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? t.cardColor : null,
-        gradient: gradient,
+        color: dark ? context.scheme.primary : t.cardColor,
         borderRadius: BorderRadius.circular(t.cardRadius),
         border: Border.all(color: t.borderColor, width: t.borderWidth),
         boxShadow: t.cardShadow,
@@ -496,22 +366,18 @@ class SectionHeader extends StatelessWidget {
 
 class IconBadge extends StatelessWidget {
   final IconData icon;
-  final Color? color;
   final double size;
-  const IconBadge(this.icon, {super.key, this.color, this.size = 42});
+  const IconBadge(this.icon, {super.key, this.size = 42});
   @override
   Widget build(BuildContext context) {
-    final c = color ?? context.scheme.primary;
     return Container(
       width: size, height: size,
       decoration: BoxDecoration(
-        color: context.isMono ? context.tokens.accentSoft : c.withOpacity(0.13),
-        borderRadius: BorderRadius.circular(context.isMono ? 4 : size * 0.34),
-        border: context.isMono
-            ? Border.all(color: context.scheme.primary, width: 1.2) : null,
+        color: context.tokens.accentSoft,
+        borderRadius: BorderRadius.circular(kRadiusSm),
+        border: Border.all(color: context.scheme.primary, width: 1.2),
       ),
-      child: Icon(icon, size: size * 0.52,
-          color: context.isMono ? context.scheme.primary : c),
+      child: Icon(icon, size: size * 0.52, color: context.scheme.primary),
     );
   }
 }
@@ -521,18 +387,17 @@ class BentoTile extends StatelessWidget {
   final String label;
   final int value;
   final IconData icon;
-  final Color? tint;
   final String? sub;
   final TextStyle? valueStyle;
   const BentoTile({super.key, required this.label, required this.value,
-    required this.icon, this.tint, this.sub, this.valueStyle});
+    required this.icon, this.sub, this.valueStyle});
   @override
   Widget build(BuildContext context) => GlassCard(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Row(children: [
-            IconBadge(icon, color: tint, size: 36),
+            IconBadge(icon, size: 36),
             const Spacer(),
             if (sub != null)
               Flexible(child: Text(sub!, style: context.tt.labelSmall,
@@ -567,7 +432,7 @@ class StatTile extends StatelessWidget {
       );
 }
 
-/// Animated selectable pill (M3E: selected morphs to filled pill).
+/// Animated selectable pill: selected fills solid ink.
 class PillChoice extends StatelessWidget {
   final String label;
   final bool selected;
@@ -586,15 +451,10 @@ class PillChoice extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         decoration: BoxDecoration(
-          gradient: sel && !t.mono ? t.accentGradient : null,
-          color: sel ? (t.mono ? context.scheme.primary : null) : t.cardColor,
-          borderRadius: BorderRadius.circular(t.mono ? 6 : 999),
-          border: Border.all(
-              color: sel ? (t.mono ? t.borderColor : Colors.transparent) : t.borderColor,
-              width: t.borderWidth),
-          boxShadow: sel && !t.mono
-              ? const [BoxShadow(color: Color(0x33D6336C), blurRadius: 14, offset: Offset(0, 6))]
-              : (t.mono && sel ? t.cardShadow : null),
+          color: sel ? context.scheme.primary : t.cardColor,
+          borderRadius: BorderRadius.circular(kRadiusMd),
+          border: Border.all(color: t.borderColor, width: t.borderWidth),
+          boxShadow: sel ? t.cardShadow : null,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[
@@ -628,13 +488,13 @@ class PillRow extends StatelessWidget {
       ]);
 }
 
-/// Big gradient CTA.
-class GradientButton extends StatelessWidget {
+/// Big solid-ink CTA.
+class PrimaryButton extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool busy;
-  const GradientButton({super.key, required this.label, this.icon,
+  const PrimaryButton({super.key, required this.label, this.icon,
     required this.onPressed, this.busy = false});
   @override
   Widget build(BuildContext context) {
@@ -650,13 +510,10 @@ class GradientButton extends StatelessWidget {
         child: Container(
           height: 58,
           decoration: BoxDecoration(
-            gradient: t.accentGradient,
-            color: t.mono ? context.scheme.primary : null,
-            borderRadius: BorderRadius.circular(t.mono ? 6 : 999),
-            border: t.mono ? Border.all(color: t.borderColor, width: t.borderWidth) : null,
-            boxShadow: t.mono
-                ? t.cardShadow
-                : const [BoxShadow(color: Color(0x40D6336C), blurRadius: 20, offset: Offset(0, 10))],
+            color: context.scheme.primary,
+            borderRadius: BorderRadius.circular(kRadiusMd),
+            border: Border.all(color: t.borderColor, width: t.borderWidth),
+            boxShadow: t.cardShadow,
           ),
           child: Center(child: busy
               ? const SizedBox(width: 22, height: 22,
@@ -675,7 +532,12 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// Player avatar with soft ring; optional Hero.
+/// Player avatar: rounded square, corner radius = 30% of size, ink border.
+///
+/// The person glyph is a placeholder ONLY: it shows while the image is
+/// loading or when it fails / is absent — never on top of a loaded image.
+/// (Previously a CircleAvatar carried both a backgroundImage and a child
+/// icon, so the glyph always rendered over the photo.)
 class AvatarX extends StatelessWidget {
   final String uid;
   final String? url;
@@ -684,22 +546,29 @@ class AvatarX extends StatelessWidget {
   const AvatarX({super.key, required this.uid, this.url, this.size = 48, this.heroTag});
   @override
   Widget build(BuildContext context) {
-    final img = ApiClient.instance.avatarUrl(uid);
+    final radius = size * 0.3;
+    final placeholder = ColoredBox(
+      color: context.tokens.accentSoft,
+      child: Center(child: Icon(Icons.person_rounded,
+          color: context.scheme.primary, size: size * 0.5)),
+    );
     final w = Container(
       width: size, height: size,
-      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-            color: context.isMono ? context.scheme.primary : context.scheme.primary.withOpacity(0.35),
-            width: context.isMono ? 1.5 : 2),
+        color: context.tokens.accentSoft,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: context.scheme.primary, width: 1.5),
       ),
-      child: CircleAvatar(
-        backgroundColor: context.tokens.accentSoft,
-        backgroundImage: NetworkImage(url ?? img),
-        onBackgroundImageError: (_, __) {},
-        child: Icon(Icons.person_rounded,
-            color: context.scheme.primary, size: size * 0.5),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.network(
+          url ?? ApiClient.instance.avatarUrl(uid),
+          width: size, height: size,
+          fit: BoxFit.cover,
+          frameBuilder: (_, child, frame, wasSynchronouslyLoaded) =>
+              (wasSynchronouslyLoaded || frame != null) ? child : placeholder,
+          errorBuilder: (_, __, ___) => placeholder,
+        ),
       ),
     );
     return heroTag == null ? w : Hero(tag: heroTag!, child: Material(type: MaterialType.transparency, child: w));
@@ -721,8 +590,7 @@ class SplitBar extends StatelessWidget {
         Expanded(flex: (ef * 1000).round().clamp(0, 1000),
             child: Container(height: 10, color: context.scheme.primary)),
         Expanded(flex: ((1 - ef) * 1000).round().clamp(0, 1000),
-            child: Container(height: 10,
-                color: context.isMono ? const Color(0xFFBDBDBD) : const Color(0xFF8E44EC))),
+            child: Container(height: 10, color: const Color(0xFFBDBDBD))),
       ]),
     );
   }
@@ -763,8 +631,8 @@ class _ShimmerWrap extends StatelessWidget {
   const _ShimmerWrap({required this.child});
   @override
   Widget build(BuildContext context) => Shimmer.fromColors(
-        baseColor: context.isMono ? const Color(0xFFE9E9E4) : const Color(0xFFF6DEE7),
-        highlightColor: context.isMono ? const Color(0xFFF7F7F2) : const Color(0xFFFFF4F8),
+        baseColor: const Color(0xFFE9E9E4),
+        highlightColor: const Color(0xFFF7F7F2),
         child: child,
       );
 }
@@ -773,7 +641,7 @@ class ShimmerBox extends StatelessWidget {
   final double height;
   final double? width;
   final double radius;
-  const ShimmerBox({super.key, required this.height, this.width, this.radius = 12});
+  const ShimmerBox({super.key, required this.height, this.width, this.radius = kRadiusMd});
   @override
   Widget build(BuildContext context) => Container(
         height: height, width: width,
@@ -792,17 +660,17 @@ class ShimmerList extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           children: [
             if (grid) ...[
-              const ShimmerBox(height: 120, radius: 24),
+              const ShimmerBox(height: 120),
               const SizedBox(height: 12),
               Row(children: const [
-                Expanded(child: ShimmerBox(height: 104, radius: 24)),
+                Expanded(child: ShimmerBox(height: 104)),
                 SizedBox(width: 12),
-                Expanded(child: ShimmerBox(height: 104, radius: 24)),
+                Expanded(child: ShimmerBox(height: 104)),
               ]),
               const SizedBox(height: 12),
             ],
             for (var i = 0; i < 5; i++) ...[
-              const ShimmerBox(height: 84, radius: 24),
+              const ShimmerBox(height: 84),
               const SizedBox(height: 12),
             ],
           ],
@@ -827,9 +695,8 @@ class EmptyState extends StatelessWidget {
               width: 92, height: 92,
               decoration: BoxDecoration(
                 color: context.tokens.accentSoft,
-                borderRadius: BorderRadius.circular(context.isMono ? 8 : 30),
-                border: context.isMono
-                    ? Border.all(color: context.scheme.primary, width: 1.5) : null,
+                borderRadius: BorderRadius.circular(kRadiusLg),
+                border: Border.all(color: context.scheme.primary, width: 1.5),
               ),
               child: Icon(icon, size: 42, color: context.scheme.primary),
             ),
@@ -878,7 +745,7 @@ Future<bool> confirmDialog(BuildContext context, String title, String body,
             child: const Text('Cancel')),
         FilledButton(
           style: danger
-              ? FilledButton.styleFrom(backgroundColor: const Color(0xFFE5484D))
+              ? FilledButton.styleFrom(backgroundColor: kErr)
               : null,
           onPressed: () => Navigator.pop(context, true),
           child: const Text('Confirm')),
@@ -906,7 +773,7 @@ void toast(BuildContext context, String msg) {
 // Charts (fl_chart)
 // =====================================================================
 
-/// Gradient bar chart for [{label, likes}] items.
+/// Bar chart for [{label, likes}] items.
 class LikesBarChart extends StatelessWidget {
   final List<Map<String, dynamic>> items;
   final double height;
@@ -957,8 +824,7 @@ class LikesBarChart extends StatelessWidget {
           ),
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => context.isMono
-                  ? const Color(0xFF1C1C1C) : const Color(0xFF2B1B24),
+              getTooltipColor: (_) => kInk,
               tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               getTooltipItem: (g, gi, rod, ri) => BarTooltipItem(
                 fmtNum(rod.toY.round()),
@@ -972,14 +838,9 @@ class LikesBarChart extends StatelessWidget {
                 BarChartRodData(
                   toY: ((items[i]['likes'] as num?) ?? 0).toDouble(),
                   width: items.length > 10 ? 13 : 20,
-                  borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(context.isMono ? 2 : 7)),
-                  gradient: context.isMono
-                      ? null
-                      : LinearGradient(
-                          colors: [barColor.withOpacity(0.55), barColor],
-                          begin: Alignment.bottomCenter, end: Alignment.topCenter),
-                  color: context.isMono ? barColor : null,
+                  borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(2)),
+                  color: barColor,
                   backDrawRodData: BackgroundBarChartRodData(
                       show: true, toY: maxV * 1.18,
                       color: t.accentSoft.withOpacity(0.55)),
@@ -1003,7 +864,7 @@ class SimpleBarChart extends StatelessWidget {
 }
 
 // =====================================================================
-// Floating glass dock (replaces the bottom navigation bar)
+// Floating dock (replaces the bottom navigation bar)
 // =====================================================================
 
 class DockItem {
@@ -1022,29 +883,19 @@ class FloatingDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final dock = ClipRRect(
-      borderRadius: BorderRadius.circular(t.mono ? 10 : 34),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-            sigmaX: t.mono ? 0 : 22, sigmaY: t.mono ? 0 : 22),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: t.mono ? Colors.white : const Color(0xC7FFFFFF),
-            borderRadius: BorderRadius.circular(t.mono ? 10 : 34),
-            border: Border.all(color: t.borderColor, width: t.borderWidth),
-            boxShadow: t.mono
-                ? t.cardShadow
-                : const [BoxShadow(color: Color(0x26D6336C),
-                    blurRadius: 28, offset: Offset(0, 12))],
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < items.length; i++)
-              _DockButton(item: items[i], selected: i == index,
-                  onTap: () => onSelect(i)),
-          ]),
-        ),
+    final dock = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(kRadiusLg),
+        border: Border.all(color: t.borderColor, width: t.borderWidth),
+        boxShadow: t.cardShadow,
       ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < items.length; i++)
+          _DockButton(item: items[i], selected: i == index,
+              onTap: () => onSelect(i)),
+      ]),
     );
     return SafeArea(
       top: false,
@@ -1071,9 +922,8 @@ class _DockButton extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: EdgeInsets.symmetric(horizontal: selected ? 15 : 12, vertical: 10),
         decoration: BoxDecoration(
-          gradient: selected && !t.mono ? t.accentGradient : null,
-          color: selected && t.mono ? context.scheme.primary : null,
-          borderRadius: BorderRadius.circular(t.mono ? 6 : 999),
+          color: selected ? context.scheme.primary : null,
+          borderRadius: BorderRadius.circular(kRadiusMd),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(selected ? item.activeIcon : item.icon, size: 21,

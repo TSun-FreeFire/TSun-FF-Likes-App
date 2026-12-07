@@ -89,7 +89,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
         children: [
           // ---------- HERO bento tile ----------
           FadeIn(index: 0, child: GlassCard(
-            gradient: context.tokens.accentGradient,
+            dark: true,
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -128,17 +128,16 @@ class _OverviewScreenState extends State<OverviewScreen> {
             mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.28,
             children: [
               BentoTile(label: 'Total likes', icon: Icons.all_inclusive_rounded,
-                  tint: const Color(0xFF8E44EC), value: asInt(likes['total'])),
+                  value: asInt(likes['total'])),
               BentoTile(label: 'Total runs', icon: Icons.play_circle_rounded,
-                  tint: const Color(0xFF2F9DE4), value: asInt(likes['total_runs']),
+                  value: asInt(likes['total_runs']),
                   sub: '${fmtNum(asInt(likes['today_runs']))} today'),
               GlassCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Row(children: [
-                    const IconBadge(Icons.schedule_rounded,
-                        color: Color(0xFFF08A24), size: 36),
+                    const IconBadge(Icons.schedule_rounded, size: 36),
                     const Spacer(),
                     Text('${fmtNum(asInt(jobs['total']))} total',
                         style: context.tt.labelSmall),
@@ -155,8 +154,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Row(children: [
-                    const IconBadge(Icons.key_rounded,
-                        color: Color(0xFF1FAD6B), size: 36),
+                    const IconBadge(Icons.key_rounded, size: 36),
                     const Spacer(),
                     Text('${(tokenPct * 100).round()}%',
                         style: context.tt.labelSmall),
@@ -177,7 +175,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
             Row(children: [
               Expanded(child: _QuickAction(
                 icon: Icons.favorite_rounded, label: 'Send likes',
-                gradient: true, onTap: widget.onSend)),
+                filled: true, onTap: widget.onSend)),
               const SizedBox(width: 10),
               Expanded(child: _QuickAction(
                 icon: Icons.add_rounded, label: 'New job', onTap: widget.onNewJob)),
@@ -285,9 +283,9 @@ class _QuickAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool gradient;
+  final bool filled;
   const _QuickAction({required this.icon, required this.label,
-    required this.onTap, this.gradient = false});
+    required this.onTap, this.filled = false});
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -296,19 +294,16 @@ class _QuickAction extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
         decoration: BoxDecoration(
-          gradient: gradient ? t.accentGradient : null,
-          color: gradient ? null : t.cardColor,
-          borderRadius: BorderRadius.circular(t.mono ? 6 : 22),
+          color: filled ? context.scheme.primary : t.cardColor,
+          borderRadius: BorderRadius.circular(kRadiusMd),
           border: Border.all(color: t.borderColor, width: t.borderWidth),
-          boxShadow: gradient && !t.mono
-              ? const [BoxShadow(color: Color(0x33D6336C), blurRadius: 16, offset: Offset(0, 8))]
-              : t.cardShadow,
+          boxShadow: t.cardShadow,
         ),
         child: Column(children: [
-          Icon(icon, size: 22, color: gradient ? Colors.white : context.scheme.primary),
+          Icon(icon, size: 22, color: filled ? Colors.white : context.scheme.primary),
           const SizedBox(height: 7),
           Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700,
-              color: gradient ? Colors.white : null),
+              color: filled ? Colors.white : null),
               maxLines: 1, overflow: TextOverflow.ellipsis),
         ]),
       ),

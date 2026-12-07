@@ -93,12 +93,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     } on ApiException catch (e) { if (mounted) toast(context, e.message); }
   }
 
-  Widget _periodTile(String title, Map<String, dynamic> p, IconData icon, Color tint) =>
+  Widget _periodTile(String title, Map<String, dynamic> p, IconData icon) =>
       GlassCard(
         padding: const EdgeInsets.all(15),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            IconBadge(icon, color: tint, size: 34),
+            IconBadge(icon, size: 34),
             const Spacer(),
             Flexible(child: Text(asStr(p['label']), style: context.tt.labelSmall,
                 maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -151,7 +151,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 38),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(context.isMono ? 6 : 999))),
+                    borderRadius: BorderRadius.circular(kRadiusMd))),
             ),
           ]),
         ],
@@ -173,7 +173,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance + 16),
           children: [
         FadeIn(index: 0, child: GlassCard(
-          gradient: context.tokens.accentGradient,
+          dark: true,
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
           child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -191,7 +191,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             Container(
               width: 62, height: 62,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(kRadiusMd)),
               child: const Icon(Icons.emoji_events_rounded,
                   color: Colors.white, size: 30),
             ),
@@ -204,13 +205,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.3,
           children: [
             _periodTile('Today', (o['today'] as Map).cast<String, dynamic>(),
-                Icons.today_rounded, const Color(0xFFD6336C)),
+                Icons.today_rounded),
             _periodTile('This week', (o['week'] as Map).cast<String, dynamic>(),
-                Icons.date_range_rounded, const Color(0xFF8E44EC)),
+                Icons.date_range_rounded),
             _periodTile('15 days', (o['period15'] as Map).cast<String, dynamic>(),
-                Icons.calendar_view_week_rounded, const Color(0xFF2F9DE4)),
+                Icons.calendar_view_week_rounded),
             _periodTile('This month', (o['month'] as Map).cast<String, dynamic>(),
-                Icons.calendar_month_rounded, const Color(0xFF1FAD6B)),
+                Icons.calendar_month_rounded),
           ],
         )),
         const SizedBox(height: 20),
@@ -333,7 +334,7 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('UID ${widget.uid}'),
         actions: [IconButton(icon: const Icon(Icons.share_rounded), onPressed: _share)]),
-      body: MeshBackground(child: SafeArea(top: false, child: _body())),
+      body: PaperBackground(child: SafeArea(top: false, child: _body())),
     );
   }
 
@@ -365,7 +366,7 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
         .toList();
     return ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
       GlassCard(
-        gradient: context.tokens.accentGradient,
+        dark: true,
         child: Row(children: [
           AvatarX(uid: widget.uid, size: 62, heroTag: 'uid-${widget.uid}'),
           const SizedBox(width: 14),
@@ -428,7 +429,7 @@ class _UidDetailScreenState extends State<UidDetailScreen> {
         ),
       ],
       const SizedBox(height: 18),
-      GradientButton(label: 'Share this player', icon: Icons.share_rounded,
+      PrimaryButton(label: 'Share this player', icon: Icons.share_rounded,
           onPressed: _share),
     ]);
   }

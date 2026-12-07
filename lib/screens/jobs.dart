@@ -152,13 +152,9 @@ class JobsScreenState extends State<JobsScreen> {
           child: Container(
             width: 58, height: 58,
             decoration: BoxDecoration(
-              gradient: context.isMono ? null : context.tokens.accentGradient,
-              color: context.isMono ? context.scheme.primary : null,
-              borderRadius: BorderRadius.circular(context.isMono ? 8 : 19),
-              boxShadow: context.isMono
-                  ? context.tokens.cardShadow
-                  : const [BoxShadow(color: Color(0x40D6336C),
-                      blurRadius: 20, offset: Offset(0, 10))],
+              color: context.scheme.primary,
+              borderRadius: BorderRadius.circular(kRadiusMd),
+              boxShadow: context.tokens.cardShadow,
             ),
             child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
           ),
@@ -246,7 +242,7 @@ class _JobCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 40),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(context.isMono ? 6 : 999)),
+                  borderRadius: BorderRadius.circular(kRadiusMd)),
             ),
           ),
           const Spacer(),
@@ -276,9 +272,8 @@ class _Chip extends StatelessWidget {
           color: hot
               ? const Color(0xFF1FAD6B).withOpacity(0.14)
               : context.tokens.accentSoft.withOpacity(0.6),
-          borderRadius: BorderRadius.circular(context.isMono ? 4 : 999),
-          border: context.isMono
-              ? Border.all(color: context.scheme.primary, width: 1) : null,
+          borderRadius: BorderRadius.circular(kRadiusSm),
+          border: Border.all(color: context.scheme.primary, width: 1),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 12.5,
@@ -463,7 +458,7 @@ class _JobFormSheetState extends State<JobFormSheet> {
                   fontWeight: FontWeight.w600, fontSize: 13)),
             ],
             const SizedBox(height: 16),
-            GradientButton(
+            PrimaryButton(
               label: widget.job == null ? 'Create job' : 'Save changes',
               icon: Icons.check_rounded,
               busy: _busy,

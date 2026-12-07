@@ -138,11 +138,8 @@ class _SendScreenState extends State<SendScreen> {
                         padding: const EdgeInsets.all(13),
                         decoration: BoxDecoration(
                           color: context.tokens.accentSoft.withOpacity(0.55),
-                          borderRadius: BorderRadius.circular(
-                              context.isMono ? 6 : 20),
-                          border: context.isMono
-                              ? Border.all(color: context.scheme.primary, width: 1.2)
-                              : null,
+                          borderRadius: BorderRadius.circular(kRadiusMd),
+                          border: Border.all(color: context.scheme.primary, width: 1.2),
                         ),
                         child: Row(children: [
                           AvatarX(uid: _uid.text.trim(), size: 52,
@@ -173,7 +170,7 @@ class _SendScreenState extends State<SendScreen> {
               ]),
             ],
             const SizedBox(height: 20),
-            GradientButton(
+            PrimaryButton(
               label: _busy ? 'Sending…' : 'Send likes',
               icon: Icons.favorite_rounded,
               busy: _busy,
@@ -255,13 +252,9 @@ class _ResultSheet extends StatelessWidget {
           Container(
             width: 74, height: 74,
             decoration: BoxDecoration(
-              gradient: context.isMono ? null : context.tokens.accentGradient,
-              color: context.isMono ? context.scheme.primary : null,
-              shape: BoxShape.circle,
-              boxShadow: context.isMono
-                  ? null
-                  : const [BoxShadow(color: Color(0x40D6336C),
-                      blurRadius: 22, offset: Offset(0, 10))],
+              color: context.scheme.primary,
+              borderRadius: BorderRadius.circular(kRadiusLg),
+              boxShadow: context.tokens.cardShadow,
             ),
             child: Icon(okStatus ? Icons.favorite_rounded : Icons.heart_broken_rounded,
                 color: Colors.white, size: 34),
@@ -325,7 +318,7 @@ class _ResultSheet extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 18),
-          GradientButton(
+          PrimaryButton(
             label: 'Done',
             onPressed: () => Navigator.pop(context),
           ),

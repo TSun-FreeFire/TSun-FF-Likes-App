@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'screens/login.dart';
@@ -30,9 +29,6 @@ class TsunApp extends StatefulWidget {
 class _TsunAppState extends State<TsunApp> {
   bool _ready = false;
   bool _loggedIn = false;
-  bool _mono = false;
-  final _storage = const FlutterSecureStorage(
-      aOptions: AndroidOptions(encryptedSharedPreferences: true));
 
   @override
   void initState() {
@@ -42,7 +38,6 @@ class _TsunAppState extends State<TsunApp> {
 
   Future<void> _boot() async {
     await ApiClient.instance.loadPersisted();
-    _mono = (await _storage.read(key: 'mono_theme')) == '1';
     ApiClient.instance.onUnauthorized = () {
       if (mounted) setState(() => _loggedIn = false);
     };
@@ -50,23 +45,18 @@ class _TsunAppState extends State<TsunApp> {
     if (mounted) setState(() { _loggedIn = ok; _ready = true; });
   }
 
-  Future<void> _toggleTheme() async {
-    setState(() => _mono = !_mono);
-    await _storage.write(key: 'mono_theme', value: _mono ? '1' : '0');
-  }
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'TSun Controller',
       debugShowCheckedModeBanner: false,
-      theme: _mono ? monoTheme() : pastelTheme(),
+      theme: appTheme(),
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 350),
         child: !_ready
             ? const _Splash()
             : _loggedIn
-                ? HomeShell(mono: _mono, onToggleTheme: _toggleTheme,
+                ? HomeShell(
                     onLogout: () => setState(() => _loggedIn = false))
                 : LoginScreen(onLoggedIn: () => setState(() => _loggedIn = true)),
       ),
@@ -78,18 +68,14 @@ class _Splash extends StatelessWidget {
   const _Splash();
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: MeshBackground(
+        body: PaperBackground(
           child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               width: 84, height: 84,
               decoration: BoxDecoration(
-                gradient: context.isMono ? null : context.tokens.accentGradient,
-                color: context.isMono ? context.scheme.primary : null,
-                borderRadius: BorderRadius.circular(context.isMono ? 10 : 26),
-                boxShadow: context.isMono
-                    ? context.tokens.cardShadow
-                    : const [BoxShadow(color: Color(0x40D6336C),
-                        blurRadius: 26, offset: Offset(0, 12))],
+                color: context.scheme.primary,
+                borderRadius: BorderRadius.circular(kRadiusLg),
+                boxShadow: context.tokens.cardShadow,
               ),
               child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 40),
             ),
@@ -107,11 +93,8 @@ class _Splash extends StatelessWidget {
 }
 
 class HomeShell extends StatefulWidget {
-  final bool mono;
-  final VoidCallback onToggleTheme;
   final VoidCallback onLogout;
-  const HomeShell({super.key, required this.mono,
-    required this.onToggleTheme, required this.onLogout});
+  const HomeShell({super.key, required this.onLogout});
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -151,20 +134,15 @@ class _HomeShellState extends State<HomeShell> {
       JobsScreen(key: _jobsKey),
       const HistoryScreen(),
       const AnalyticsScreen(),
-      MoreScreen(mono: widget.mono,
-          onToggleTheme: widget.onToggleTheme, onLogout: widget.onLogout),
+      MoreScreen(onLogout: widget.onLogout),
     ];
     return Scaffold(
       extendBody: true,
-      body: MeshBackground(
+      body: PaperBackground(
         child: SafeArea(
           bottom: false,
           child: Column(children: [
-            _Header(
-              title: _titles[_index],
-              mono: widget.mono,
-              onToggleTheme: widget.onToggleTheme,
-            ),
+            _Header(title: _titles[_index]),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
@@ -194,9 +172,7 @@ class _HomeShellState extends State<HomeShell> {
 
 class _Header extends StatelessWidget {
   final String title;
-  final bool mono;
-  final VoidCallback onToggleTheme;
-  const _Header({required this.title, required this.mono, required this.onToggleTheme});
+  const _Header({required this.title});
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -205,9 +181,8 @@ class _Header extends StatelessWidget {
         Container(
           width: 40, height: 40,
           decoration: BoxDecoration(
-            gradient: mono ? null : context.tokens.accentGradient,
-            color: mono ? context.scheme.primary : null,
-            borderRadius: BorderRadius.circular(mono ? 6 : 13),
+            color: context.scheme.primary,
+            borderRadius: BorderRadius.circular(kRadiusMd),
           ),
           child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 20),
         ),
@@ -222,24 +197,6 @@ class _Header extends StatelessWidget {
           ),
         ])),
         _StatusPill(),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: mono ? 'Pastel Glass theme' : 'Mono theme',
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            onToggleTheme();
-          },
-          icon: Icon(mono
-              ? Icons.palette_rounded
-              : Icons.contrast_rounded),
-          style: IconButton.styleFrom(
-            backgroundColor: context.tokens.cardColor,
-            side: BorderSide(color: context.tokens.borderColor,
-                width: context.tokens.borderWidth),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(mono ? 6 : 14)),
-          ),
-        ),
       ]),
     );
   }

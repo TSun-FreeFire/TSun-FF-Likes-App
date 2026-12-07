@@ -48,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Scaffold(
-      body: MeshBackground(
+      body: PaperBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -68,13 +68,9 @@ class _LoginScreenState extends State<LoginScreen>
                     Container(
                       width: 92, height: 92,
                       decoration: BoxDecoration(
-                        gradient: context.isMono ? null : t.accentGradient,
-                        color: context.isMono ? context.scheme.primary : null,
-                        borderRadius: BorderRadius.circular(context.isMono ? 12 : 30),
-                        boxShadow: context.isMono
-                            ? t.cardShadow
-                            : const [BoxShadow(color: Color(0x40D6336C),
-                                blurRadius: 30, offset: Offset(0, 14))],
+                        color: context.scheme.primary,
+                        borderRadius: BorderRadius.circular(kRadiusLg),
+                        boxShadow: t.cardShadow,
                       ),
                       child: const Icon(Icons.favorite_rounded,
                           color: Colors.white, size: 44),
@@ -159,8 +155,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 horizontal: 14, vertical: 11),
                             decoration: BoxDecoration(
                               color: const Color(0xFFE5484D).withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(
-                                  context.isMono ? 4 : 14),
+                              borderRadius: BorderRadius.circular(kRadiusSm),
                               border: Border.all(
                                   color: const Color(0xFFE5484D).withOpacity(0.45)),
                             ),
@@ -176,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen>
                           ),
                           const SizedBox(height: 14),
                         ],
-                        GradientButton(
+                        PrimaryButton(
                           label: 'Log in',
                           icon: Icons.arrow_forward_rounded,
                           busy: _busy,

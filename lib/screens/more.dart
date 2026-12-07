@@ -5,22 +5,20 @@ import '../api.dart';
 import '../theme.dart';
 
 class MoreScreen extends StatelessWidget {
-  final bool mono;
-  final VoidCallback onToggleTheme;
   final VoidCallback onLogout;
-  const MoreScreen({super.key, required this.mono,
-    required this.onToggleTheme, required this.onLogout});
+  const MoreScreen({super.key, required this.onLogout});
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, kDockClearance + 16),
         children: [
           FadeIn(index: 0, child: GlassCard(
-            gradient: context.tokens.accentGradient,
+            dark: true,
             child: Row(children: [
               Container(
                 width: 52, height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.22), shape: BoxShape.circle),
+                  color: Colors.white.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(kRadiusMd)),
                 child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 25),
               ),
               const SizedBox(width: 14),
@@ -28,26 +26,17 @@ class MoreScreen extends StatelessWidget {
                 const Text('TSun Controller',
                     style: TextStyle(color: Colors.white, fontSize: 17,
                         fontWeight: FontWeight.w800)),
-                Text('v1.1.0 beta • owner console',
+                Text('v1.1.0 beta.2 • owner console',
                     style: TextStyle(color: Colors.white.withOpacity(0.88),
                         fontSize: 12.5, fontWeight: FontWeight.w600)),
               ])),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.22),
-                  borderRadius: BorderRadius.circular(999)),
-                child: Text(mono ? 'MONO' : 'PASTEL',
-                    style: const TextStyle(color: Colors.white, fontSize: 10.5,
-                        fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-              ),
             ]),
           )),
           const SizedBox(height: 18),
           FadeIn(index: 1, child: Column(children: [
             const SectionHeader('Manage'),
             _MenuCard(
-              icon: Icons.group_rounded, tint: const Color(0xFF2F9DE4),
+              icon: Icons.group_rounded,
               title: 'Accounts & tokens',
               subtitle: 'Guest accounts and token health',
               onTap: () => Navigator.push(context,
@@ -55,7 +44,7 @@ class MoreScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             _MenuCard(
-              icon: Icons.terminal_rounded, tint: const Color(0xFF8E44EC),
+              icon: Icons.terminal_rounded,
               title: 'Live logs',
               subtitle: 'Server events as they happen',
               onTap: () => Navigator.push(context,
@@ -63,45 +52,30 @@ class MoreScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             _MenuCard(
-              icon: Icons.settings_rounded, tint: const Color(0xFFF08A24),
+              icon: Icons.settings_rounded,
               title: 'Settings',
-              subtitle: 'Server, theme, danger zone',
+              subtitle: 'Server, danger zone',
               onTap: () => Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => SettingsScreen(mono: mono,
-                      onToggleTheme: onToggleTheme, onLogout: onLogout))),
+                  builder: (_) => SettingsScreen(onLogout: onLogout))),
             ),
           ])),
-          const SizedBox(height: 18),
-          FadeIn(index: 2, child: GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const IconBadge(Icons.contrast_rounded, size: 38),
-              title: Text('Mono theme', style: context.tt.titleSmall),
-              subtitle: Text('Black & white paper-and-ink look',
-                  style: context.tt.bodySmall),
-              value: mono,
-              onChanged: (_) => onToggleTheme(),
-            ),
-          )),
         ],
       );
 }
 
 class _MenuCard extends StatelessWidget {
   final IconData icon;
-  final Color tint;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  const _MenuCard({required this.icon, required this.tint, required this.title,
+  const _MenuCard({required this.icon, required this.title,
     required this.subtitle, required this.onTap});
   @override
   Widget build(BuildContext context) => GlassCard(
         onTap: onTap,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         child: Row(children: [
-          IconBadge(icon, color: tint, size: 46),
+          IconBadge(icon, size: 46),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: context.tt.titleMedium),
@@ -154,7 +128,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final pct = cached == 0 ? 0.0 : valid / cached;
     return Scaffold(
       appBar: AppBar(title: const Text('Accounts & tokens')),
-      body: MeshBackground(child: SafeArea(top: false, child: _loading
+      body: PaperBackground(child: SafeArea(top: false, child: _loading
           ? const ShimmerList()
           : _error != null
               ? ErrorView(message: _error!, onRetry: _load)
@@ -180,7 +154,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     )),
                     const SizedBox(height: 14),
                     FadeIn(index: 1, child: Row(children: [
-                      Expanded(child: GradientButton(
+                      Expanded(child: PrimaryButton(
                         label: 'Refresh tokens', icon: Icons.refresh_rounded,
                         onPressed: () => _refresh(false))),
                       const SizedBox(width: 12),
@@ -313,7 +287,7 @@ class _LogsScreenState extends State<LogsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Live logs'),
         actions: [IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _load)]),
-      body: MeshBackground(child: SafeArea(top: false, child: Column(children: [
+      body: PaperBackground(child: SafeArea(top: false, child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
           child: Row(children: [
@@ -413,11 +387,8 @@ class _LogsScreenState extends State<LogsScreen> {
 // =====================================================================
 
 class SettingsScreen extends StatefulWidget {
-  final bool mono;
-  final VoidCallback onToggleTheme;
   final VoidCallback onLogout;
-  const SettingsScreen({super.key, required this.mono,
-    required this.onToggleTheme, required this.onLogout});
+  const SettingsScreen({super.key, required this.onLogout});
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -443,13 +414,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _row(IconData icon, String title, String? sub, VoidCallback? onTap,
-      {Color? iconColor, bool danger = false}) =>
+      {bool danger = false}) =>
       InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 11),
           child: Row(children: [
-            IconBadge(icon, color: iconColor, size: 38),
+            IconBadge(icon, size: 38),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: context.tt.titleSmall?.copyWith(
@@ -465,7 +436,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Settings')),
-        body: MeshBackground(child: SafeArea(top: false,
+        body: PaperBackground(child: SafeArea(top: false,
           child: ListView(padding: const EdgeInsets.fromLTRB(18, 10, 18, 32), children: [
           const SectionHeader('Server'),
           GlassCard(child: Column(children: [
@@ -474,31 +445,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 decoration: const InputDecoration(
                     labelText: 'Server URL', prefixIcon: Icon(Icons.dns_rounded))),
             const SizedBox(height: 14),
-            GradientButton(label: 'Save server URL', icon: Icons.save_rounded,
+            PrimaryButton(label: 'Save server URL', icon: Icons.save_rounded,
               onPressed: () async {
                 await ApiClient.instance.setBaseUrl(_url.text);
                 if (mounted) toast(context, 'Server URL saved. Log in again if the session does not carry over.');
               }),
           ])),
           const SizedBox(height: 20),
-          const SectionHeader('Appearance'),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const IconBadge(Icons.contrast_rounded, size: 38),
-              title: Text('Mono theme', style: context.tt.titleSmall),
-              subtitle: Text('Black & white paper-and-ink • off = Pastel Glass',
-                  style: context.tt.bodySmall),
-              value: widget.mono, onChanged: (_) => widget.onToggleTheme()),
-          ),
-          const SizedBox(height: 20),
           const SectionHeader('About'),
           GlassCard(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
             child: Column(children: [
               _row(Icons.phone_android_rounded, 'TSun Controller',
-                  'App v1.1.0 beta (2)', null),
+                  'App v1.1.0 beta.2 (3)', null),
               const Divider(),
               _row(Icons.dns_rounded, 'Server', ApiClient.instance.baseUrl, null),
               if (_status != null) ...[
@@ -521,12 +480,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
             child: Column(children: [
               _row(Icons.delete_sweep_rounded, 'Clear liked-players cache', null,
-                  () => _danger('Clear cache', 'Clear the liked-players cache?', '/api/clear-cache'),
-                  iconColor: const Color(0xFFF08A24), danger: true),
+                  () => _danger('Clear cache', 'Clear the liked-players cache?', '/api/clear-cache'), danger: true),
               const Divider(),
               _row(Icons.restart_alt_rounded, 'Reset quotas', null,
-                  () => _danger('Reset quotas', 'Reset all daily quota trackers?', '/api/reset-quotas'),
-                  iconColor: const Color(0xFFF08A24), danger: true),
+                  () => _danger('Reset quotas', 'Reset all daily quota trackers?', '/api/reset-quotas'), danger: true),
               const Divider(),
               _row(Icons.delete_forever_rounded, 'Wipe history', null, () async {
                 if (await confirmDialog(context, 'Wipe history',
@@ -536,11 +493,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (mounted) toast(context, 'History wiped');
                   } on ApiException catch (e) { if (mounted) toast(context, e.message); }
                 }
-              }, iconColor: const Color(0xFFE5484D), danger: true),
+              }, danger: true),
             ]),
           ),
           const SizedBox(height: 22),
-          GradientButton(
+          PrimaryButton(
             label: 'Logout', icon: Icons.logout_rounded,
             onPressed: () async {
               await ApiClient.instance.logout();
