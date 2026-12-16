@@ -67,12 +67,14 @@ class _LoginScreenState extends State<LoginScreen>
                     Container(
                       width: 92, height: 92,
                       decoration: BoxDecoration(
-                        color: context.scheme.primary,
-                        borderRadius: BorderRadius.circular(kRadiusLg),
+                        borderRadius: BorderRadius.circular(20),
                         boxShadow: t.cardShadow,
                       ),
-                      child: const Icon(Icons.favorite_rounded,
-                          color: Colors.white, size: 44),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Image.asset('assets/logo.png',
+                            width: 92, height: 92, fit: BoxFit.cover),
+                      ),
                     ),
                     const SizedBox(height: 22),
                     Text('TSun Controller', style: context.tt.displaySmall,
