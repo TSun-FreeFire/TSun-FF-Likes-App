@@ -12,13 +12,16 @@ import 'api.dart';
 // Corner-radius scale (use only these):
 //   kRadiusSm = 4   chips, icon badges, small insets
 //   kRadiusMd = 6   cards, buttons, inputs, pills, dock buttons
-//   kRadiusLg = 10  sheets, dialogs, dock shell, hero marks
+//   kRadiusLg = 10  sheets, dialogs, dock shell
+//   kRadiusHero = 20  the 92px login hero tile only: matches the corner
+//                     radius baked into the TS logo artwork (~22% of size)
 // Avatars are rounded squares at 30% of their size.
 // =====================================================================
 
 const double kRadiusSm = 4;
 const double kRadiusMd = 6;
 const double kRadiusLg = 10;
+const double kRadiusHero = 20;
 
 const Color kInk = Color(0xFF1C1C1C);
 const Color kPaper = Color(0xFFFDFCF8);
